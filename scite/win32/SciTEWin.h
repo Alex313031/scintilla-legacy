@@ -34,19 +34,20 @@
 
 #include <sys/stat.h>
 
-#ifdef __MINGW_H
-#define _WIN32_IE	0x0400
+#ifdef WIN_TARGET
+ #undef _WIN32_WINNT
+ #undef WINVER
+ #define _WIN32_WINNT WIN_TARGET
+ #define WINVER WIN_TARGET
+#else
+ #ifndef _WIN32_WINNT
+  #define _WIN32_WINNT 0x0500
+ #endif
+ #ifndef WINVER
+  #define WINVER 0x0500
+ #endif
 #endif
 
-#undef _WIN32_WINNT
-#undef WINVER
-#ifdef WIN_TARGET
-#define _WIN32_WINNT WIN_TARGET
-#define WINVER WIN_TARGET
-#else
-#define _WIN32_WINNT  0x0501
-#define WINVER 0x0501
-#endif
 #include <windows.h>
 #include <commctrl.h>
 #include <richedit.h>

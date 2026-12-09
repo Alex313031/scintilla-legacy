@@ -26,12 +26,26 @@
 
 // Want to use std::min and std::max so don't want Windows.h version of min and max
 #if !defined(NOMINMAX)
-#define NOMINMAX
+ #define NOMINMAX
 #endif
-#undef _WIN32_WINNT
-#define _WIN32_WINNT 0x0500
-#undef WINVER
-#define WINVER 0x0500
+
+#ifdef WIN_TARGET
+ #undef _WIN32_WINNT
+ #undef WINVER
+ #define _WIN32_WINNT WIN_TARGET
+ #define WINVER WIN_TARGET
+#else
+ #ifndef _WIN32_WINNT
+  #define _WIN32_WINNT 0x0500
+ #endif
+ #ifndef WINVER
+  #define WINVER 0x0500
+ #endif
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+ #define WIN32_LEAN_AND_MEAN 1
+#endif
+
 #include <windows.h>
 #include <commctrl.h>
 #include <richedit.h>

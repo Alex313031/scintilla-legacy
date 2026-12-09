@@ -15,29 +15,43 @@ COMPONENT = $(DIR_BIN)/Scintilla.dll
 LEXCOMPONENT = $(DIR_BIN)/SciLexer.dll
 LIBSCI = $(DIR_BIN)/libscintilla.a
 
-WARNINGS = -Wpedantic -Wall
+# Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III
+BASE_CFLAGS = -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 -D_WIN64_WINNT=0x0502 -D_WIN32_IE=0x501 -mfpmath=sse -mfxsr -msse
+
+WARNINGS = -Wpedantic -Wall -Wunused-function
+
+DEFINES += -D_CRT_SECURE_NO_DEPRECATE
 
 ifdef CLANG
+CC = clang
 CXX = clang++
-DEFINES += -D_CRT_SECURE_NO_DEPRECATE
+RANLIB = ranlib
+WINDRES = windres
 else
+CC = i686-w64-mingw32-gcc
+CXX = i686-w64-mingw32-g++
+LD = i686-w64-mingw32-g++
+RANLIB = i686-w64-mingw32-ranlib
+WINDRES = i686-w64-mingw32-windres
 # MinGW GCC
 LIBSMINGW = -lstdc++
 STRIPOPTION = -s
 endif
 ARFLAGS = rc
-RANLIB ?= ranlib
-WINDRES ?= windres
 
 # Environment variable windir always defined on Win32
 
 # Take care of changing Unix style '/' directory separator to '\' on Windows
 normalize = $(if $(windir),$(subst /,\,$1),$1)
 
-PYTHON = $(if $(windir),pyw,python3)
+PYTHON = python3
 
 ifdef windir
+ifeq ($(OS),Windows_NT)
 DEL = $(if $(wildcard $(dir $(SHELL))rm.exe), $(dir $(SHELL))rm.exe -f, del /q)
+else
+DEL= rm -f
+endif
 else
 DEL = rm -f
 endif
@@ -45,26 +59,26 @@ endif
 vpath %.h ../src ../include ../lexlib
 vpath %.cxx ../src ../lexlib ../lexers
 
-LDFLAGS=-shared -static -mwindows
-LIBS=-lgdi32 -luser32 -limm32 -lole32 -luuid -loleaut32 -lmsimg32 $(LIBSMINGW)
+LDFLAGS = -shared -static -static-libgcc -static-libstdc++ -municode
+LIBS = -lgdi32 -luser32 -limm32 -lole32 -luuid -loleaut32 -lmsimg32 $(LIBSMINGW)
 
 INCLUDES=-I ../include -I ../src -I../lexlib
 
-BASE_FLAGS += $(WARNINGS)
+BASE_FLAGS += $(BASE_CFLAGS) $(WARNINGS)
 
 ifdef NO_CXX11_REGEX
 DEFINES += -DNO_CXX11_REGEX
 endif
 
-DEFINES += -D$(if $(DEBUG),DEBUG,NDEBUG)
-BASE_FLAGS += $(if $(DEBUG),-g,-Os)
+DEFINES += -D$(if $(DEBUG),DEBUG,NDEBUG) -DUNICODE -D_UNICODE
+BASE_FLAGS += $(if $(DEBUG),-g,-O3)
 
 ifndef DEBUG
-STRIPFLAG=$(STRIPOPTION)
+STRIPFLAG = $(STRIPOPTION)
 endif
 
-CXX_BASE_FLAGS =--std=c++17 $(BASE_FLAGS)
-CXX_ALL_FLAGS =$(DEFINES) $(INCLUDES) $(CXX_BASE_FLAGS)
+CXX_BASE_FLAGS = -std=c++17 $(BASE_FLAGS)
+CXX_ALL_FLAGS = $(DEFINES) $(INCLUDES) $(CXX_BASE_FLAGS)
 
 all:	$(COMPONENT) $(LEXCOMPONENT) $(LIBSCI)
 
