@@ -19,7 +19,7 @@ yell() { echo -e "$0: $*" >&2; }
 die()  { yell "${RED}$* ${c0}"; exit 1; }
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="2.4.2"
+SCRIPTVER="2.5.0"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
@@ -48,6 +48,7 @@ WANT_INCREMENTAL=0
 WANT_PACKAGE=0
 WANT_ARCH=""
 WANT_NT4=0
+WANT_ALL=0
 VERBOSE=0
 
 CURRENT_STEP=1
@@ -56,17 +57,21 @@ TOTAL_STEPS=0
 show_help() {
   cat <<EOF
 Usage:
-  $SCRIPTNAME <x86 | x64> [options]
+  $SCRIPTNAME <x86 | x64 | --all> [options]
   $SCRIPTNAME --clean
 
 A script to cross compile Lexilla, Scintilla, and SciTE on Linux for legacy
-Windows using MinGW. The architecture must come first; there is no default.
+Windows using MinGW. The architecture (or --all) must come first; there is
+no default.
 
 Architectures:
   x86                32 bit, Windows 2000+ on a CPU with SSE (Pentium III),
                      using the i686 toolchain. Package name scite_win32
   x64                64 bit, Windows XP x64 / Server 2003+, always SSE2,
                      using the x86_64 toolchain. Package name scite_win64
+  --all              Build all three targets one after another: x86,
+                     x86 --nt4 and x64. --debug, --package and the other
+                     options apply to each of them
 
 Options:
   -h, --help         Show this help
@@ -150,6 +155,15 @@ start_log() {
     mv -f "$LOG_FILE" "$LOG_FILE.old"
   fi
   printf '%s %s, started %s\n' "$SCRIPTNAME" "$SCRIPTVER" "$(date '+%Y-%m-%d %H:%M:%S')" > "$LOG_FILE"
+}
+
+# Switch the target settings to the default: 32 bit, Windows 2000, SSE. These
+# are the makefiles' own defaults, so no arguments are needed.
+select_x86() {
+  CROSS="i686-w64-mingw32"
+  TARGET_NAME="Windows 2000+ x86, SSE"
+  TARGET_TAG="win32"
+  TARGET_ARGS=()
 }
 
 # Switch the target settings to 64 bit. Windows XP x64 and Server 2003 are the
@@ -268,13 +282,26 @@ clean_all() {
             "${HERE}"/scintilla/bin/*.dll "${HERE}"/lexilla/bin/*.dll
 }
 
-build_all() {
+# select_target <x86 | nt4 | x64>
+select_target() {
+  case $1 in
+    x86) select_x86 ;;
+    nt4) select_nt4 ;;
+    x64) select_x64 ;;
+  esac
+  set_build_dir
+}
+
+build_target() {
   local make_args=( -j"$JOB_COUNT" )
   local outdir
   outdir="${HERE}/${BUILD_TYPE}/scite_${TARGET_TAG}_$(scite_version)"
   if [ "$WANT_DEBUG" == "1" ]; then
     make_args+=( DEBUG=1 )
   fi
+
+  local warnings_before
+  warnings_before=$(grep -c 'warning:' "$LOG_FILE" || true)
 
   log "${GRE}Building Lexilla, Scintilla, and SciTE for %s using %s (%s)...${c0}\n" "$TARGET_NAME" "$CROSS" "$BUILD_TYPE"
 
@@ -290,7 +317,7 @@ build_all() {
   execute "Building SciTE"     "SciTE build failed"     run_make "$SCITE_DIR"     "${SCITE_ARGS[@]}"     "${make_args[@]}"
 
   local warnings
-  warnings=$(grep -c 'warning:' "$LOG_FILE" || true)
+  warnings=$(( $(grep -c 'warning:' "$LOG_FILE" || true) - warnings_before ))
   if [ "$WANT_PACKAGE" == "1" ]; then
     execute "Packaging to ${outdir#"$HERE"/}/" "Packaging failed" package_out "$outdir"
   else
@@ -322,13 +349,17 @@ case ${1:-} in
       WANT_ARCH="$1"
       shift
       ;;
+  --all)
+      WANT_ALL=1
+      shift
+      ;;
   -h|--help|--version|-c|--clean)
       ;;
   "")
-      usage_error "No architecture given (x86 or x64)"
+      usage_error "No architecture given (x86, x64 or --all)"
       ;;
   *)
-      usage_error "The first argument must be x86 or x64, not '$1'"
+      usage_error "The first argument must be x86, x64 or --all, not '$1'"
       ;;
 esac
 
@@ -351,6 +382,9 @@ while :; do
         ;;
     --nt4)
         WANT_NT4=1
+        ;;
+    --all)
+        usage_error "--all takes the place of the architecture, so it must come first and alone"
         ;;
     -d|--debug)
         WANT_DEBUG=1
@@ -385,25 +419,30 @@ done
 if [ "$WANT_CLEAN" == "1" ]; then
   # --clean removes the objects and packages of every architecture, so it
   # takes no build options.
-  if [ "$WANT_INCREMENTAL$WANT_PACKAGE$WANT_DEBUG$WANT_NT4" != "0000" ]; then
+  if [ "$WANT_INCREMENTAL$WANT_PACKAGE$WANT_DEBUG$WANT_NT4$WANT_ALL" != "00000" ]; then
     usage_error "--clean cannot be combined with build options"
   fi
+elif [ "$WANT_ALL" == "1" ]; then
+  if [ "$WANT_NT4" == "1" ]; then
+    usage_error "--all already includes the NT 4 build, so --nt4 cannot be added"
+  fi
 elif [ -z "$WANT_ARCH" ]; then
-  usage_error "No architecture given (x86 or x64)"
-fi
-if [ "$WANT_NT4" == "1" ] && [ "$WANT_ARCH" != "x86" ]; then
+  usage_error "No architecture given (x86, x64 or --all)"
+elif [ "$WANT_NT4" == "1" ] && [ "$WANT_ARCH" != "x86" ]; then
   usage_error "--nt4 is only valid with x86"
 fi
 
-if [ "$WANT_ARCH" == "x64" ]; then
-  select_x64
+if [ "$WANT_ALL" == "1" ]; then
+  TARGETS=( x86 nt4 x64 )
+elif [ "$WANT_ARCH" == "x64" ]; then
+  TARGETS=( x64 )
 elif [ "$WANT_NT4" == "1" ]; then
-  select_nt4
+  TARGETS=( nt4 )
+else
+  TARGETS=( x86 )
 fi
 
-set_build_dir
 start_log
-check_toolchain
 
 if [ "$WANT_CLEAN" == "1" ]; then
   TOTAL_STEPS=4
@@ -415,13 +454,28 @@ if [ "$WANT_CLEAN" == "1" ]; then
   exit 0
 fi
 
-TOTAL_STEPS=4
+# Check every toolchain before building anything, so that --all cannot fail
+# on a missing compiler after the first targets have already been built.
+for target in "${TARGETS[@]}"; do
+  select_target "$target"
+  check_toolchain
+done
+
+STEPS_PER_TARGET=4
 if [ "$WANT_INCREMENTAL" == "1" ]; then
-  TOTAL_STEPS=3
+  STEPS_PER_TARGET=3
 fi
 if [ "$WANT_PACKAGE" == "1" ]; then
-  TOTAL_STEPS=$((TOTAL_STEPS + 1))
+  STEPS_PER_TARGET=$((STEPS_PER_TARGET + 1))
 fi
-build_all
+TOTAL_STEPS=$(( STEPS_PER_TARGET * ${#TARGETS[@]} ))
+
+for target in "${TARGETS[@]}"; do
+  select_target "$target"
+  build_target
+done
+if [ "${#TARGETS[@]}" -gt 1 ]; then
+  log "${GRE}All %d targets built.${c0}\n" "${#TARGETS[@]}"
+fi
 
 exit 0
