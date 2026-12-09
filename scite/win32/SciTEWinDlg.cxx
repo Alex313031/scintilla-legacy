@@ -1762,6 +1762,33 @@ LRESULT CALLBACK CreditsWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 	return ::DefWindowProc(hwnd, uMsg, wParam, lParam);
 }
 
+namespace {
+
+// Move a dialog so it is centred over another window, keeping it fully
+// inside the work area of the monitor that window is on.
+void CentreOverWindow(HWND hDlg, HWND hOver) noexcept {
+	RECT rcDlg {};
+	RECT rcOver {};
+	if (!::GetWindowRect(hDlg, &rcDlg) || !::GetWindowRect(hOver, &rcOver)) {
+		return;
+	}
+	const int width = rcDlg.right - rcDlg.left;
+	const int height = rcDlg.bottom - rcDlg.top;
+	int x = rcOver.left + ((rcOver.right - rcOver.left) - width) / 2;
+	int y = rcOver.top + ((rcOver.bottom - rcOver.top) - height) / 2;
+
+	MONITORINFO mi {};
+	mi.cbSize = sizeof(mi);
+	if (::GetMonitorInfo(::MonitorFromWindow(hOver, MONITOR_DEFAULTTONEAREST), &mi)) {
+		const RECT &rcWork = mi.rcWork;
+		x = std::max<int>(rcWork.left, std::min<int>(x, rcWork.right - width));
+		y = std::max<int>(rcWork.top, std::min<int>(y, rcWork.bottom - height));
+	}
+	::SetWindowPos(hDlg, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+}
+
 BOOL SciTEWin::AboutMessage(HWND hDlg, UINT message, WPARAM wParam) {
 	switch (message) {
 
@@ -1773,6 +1800,7 @@ BOOL SciTEWin::AboutMessage(HWND hDlg, UINT message, WPARAM wParam) {
 			::SetWindowLongPtr(hwndCredits, GWLP_USERDATA, subclassedProc);
 			ss.SetScintilla(hwndCredits);
 			SetAboutMessage(ss, staticBuild ? "Sc1  " : "SciTE");
+			CentreOverWindow(hDlg, MainHWND());
 		}
 		return TRUE;
 

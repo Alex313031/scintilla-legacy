@@ -3758,8 +3758,15 @@ void SciTEBase::MenuCommand(int cmdID, int source) {
 
 	case IDM_HELP: {
 			SelectionIntoProperties();
-			AddCommand(props.GetWild("command.help.", FileNameExt().AsUTF8()), "",
-				   SubsystemType("command.help.subsystem."));
+			const std::string_view helpCommand = props.GetWild("command.help.", FileNameExt().AsUTF8());
+			if (helpCommand.empty()) {
+				// No help is defined for this type of file so show the SciTE documentation
+				AddCommand(props.Get("command.scite.help"), "",
+					   SubsystemFromChar(props.GetString("command.scite.help.subsystem")[0]));
+			} else {
+				AddCommand(helpCommand, "",
+					   SubsystemType("command.help.subsystem."));
+			}
 			if (!jobQueue.IsExecuting() && jobQueue.HasCommandToRun()) {
 				jobQueue.isBuilding = true;
 				Execute();
