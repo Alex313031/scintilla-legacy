@@ -157,6 +157,10 @@ SciTEWin *SciTEWin::app = nullptr;
 
 namespace {
 
+// Smallest size, in pixels, the main window can be resized to
+constexpr int minWindowWidth = 400;
+constexpr int minWindowHeight = 300;
+
 using SystemParametersInfoForDpiSig = BOOL (WINAPI *)(
 	UINT  uiAction,
 	UINT  uiParam,
@@ -2076,6 +2080,9 @@ LRESULT SciTEWin::WndProc(UINT iMessage, WPARAM wParam, LPARAM lParam) {
 
 		case WM_GETMINMAXINFO: {
 				MINMAXINFO *pmmi = reinterpret_cast<MINMAXINFO *>(lParam);
+				// Minimum size the main window can be resized to
+				pmmi->ptMinTrackSize.x = minWindowWidth;
+				pmmi->ptMinTrackSize.y = minWindowHeight;
 				if (fullScreen) {
 					pmmi->ptMaxSize.x = ::GetSystemMetrics(SM_CXSCREEN) +
 							    2 * ::GetSystemMetrics(SM_CXSIZEFRAME);
@@ -2085,10 +2092,8 @@ LRESULT SciTEWin::WndProc(UINT iMessage, WPARAM wParam, LPARAM lParam) {
 							    2 * ::GetSystemMetrics(SM_CYSIZEFRAME);
 					pmmi->ptMaxTrackSize.x = pmmi->ptMaxSize.x;
 					pmmi->ptMaxTrackSize.y = pmmi->ptMaxSize.y;
-					return 0;
-				} else {
-					return ::DefWindowProc(MainHWND(), iMessage, wParam, lParam);
 				}
+				return 0;
 			}
 
 		case WM_INITMENU:
@@ -2340,8 +2345,9 @@ extern "C" Scintilla::ILexer5 * __stdcall CreateLexer(const char *name);
 #pragma warning(disable: 28251)
 #endif
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
+int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int) {
 
+	InitCommonControls();
 	RestrictDLLPath();
 
 #ifndef NO_EXTENSIONS
