@@ -19,13 +19,23 @@ DIR_BIN=../bin
 
 WARNINGS = -Wpedantic -Wall -Wextra
 
+# Legacy Windows target, overridable on the command line.
+# Defaults: Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III.
+# For Windows NT 4 on a Pentium MMX, build_mingw.sh --nt4 passes:
+#   MINGW_PREFIX=i586-w64-mingw32 WIN_TARGET=0x0400
+#   ARCH_FLAGS="-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2"
+MINGW_PREFIX ?= i686-w64-mingw32
+WIN_TARGET ?= 0x0500
+WIN_IE ?= 0x501
+ARCH_FLAGS ?= -mfpmath=sse -mfxsr -msse
+
 ifdef windir
     SHARED_NAME = lexilla
     SHAREDEXTENSION = dll
 ifdef CLANG
     WINDRES ?= windres
 else
-    WINDRES = i686-w64-mingw32-windres
+    WINDRES = $(MINGW_PREFIX)-windres
 endif
     VERSION_RESOURCE = $(DIR_O)/LexillaVersion.o
 else
@@ -46,8 +56,7 @@ LEXILLA=$(DIR_BIN)/$(SHARED_NAME).$(SHAREDEXTENSION)
 LIBLEXILLA=$(DIR_BIN)/liblexilla.a
 
 ifdef windir
-# Legacy Windows target: Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III
-BASE_CFLAGS = -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 -D_WIN64_WINNT=0x0502 -D_WIN32_IE=0x501 -mfpmath=sse -mfxsr -msse
+BASE_CFLAGS = -DWIN_TARGET=$(WIN_TARGET) -DWINVER=$(WIN_TARGET) -D_WIN32_WINNT=$(WIN_TARGET) -D_WIN64_WINNT=0x0502 -D_WIN32_IE=$(WIN_IE) $(ARCH_FLAGS)
 DEFINES += -DUNICODE -D_UNICODE
 endif
 
@@ -62,9 +71,9 @@ endif
 else
 ifdef windir
 # MinGW cross toolchain is only for Windows targets; native builds use the host compiler
-CC = i686-w64-mingw32-gcc
-CXX = i686-w64-mingw32-g++
-LD = i686-w64-mingw32-g++
+CC = $(MINGW_PREFIX)-gcc
+CXX = $(MINGW_PREFIX)-g++
+LD = $(MINGW_PREFIX)-g++
 ifndef DEBUG
 STRIPFLAG = -s
 endif
@@ -80,13 +89,15 @@ else
     BASE_FLAGS += -fPIC
 endif
 
-# Take care of changing Unix style '/' directory separator to '\' on Windows
-normalize = $(if $(windir),$(subst /,\,$1),$1)
+# Take care of changing Unix style '/' directory separator to '\' on Windows.
+# Only when actually running on Windows: windir is also set when cross compiling
+# from Linux, where backslashes would stop clean from deleting anything.
+normalize = $(if $(filter Windows_NT,$(OS)),$(subst /,\,$1),$1)
 
 PYTHON = python3
 
 ifdef windir
-    RANLIB = i686-w64-mingw32-ranlib
+    RANLIB = $(MINGW_PREFIX)-ranlib
 ifeq ($(OS),Windows_NT)
     DEL = $(if $(wildcard $(dir $(SHELL))rm.exe), $(dir $(SHELL))rm.exe -f, del /q)
 else

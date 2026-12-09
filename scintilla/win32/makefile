@@ -15,8 +15,17 @@ DIR_BIN=../bin
 COMPONENT = $(DIR_BIN)/Scintilla.dll
 LIBSCI = $(DIR_BIN)/libscintilla.a
 
-# Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III
-BASE_CFLAGS = -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 -D_WIN64_WINNT=0x0502 -D_WIN32_IE=0x501 -mfpmath=sse -mfxsr -msse
+# Legacy Windows target, overridable on the command line.
+# Defaults: Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III.
+# For Windows NT 4 on a Pentium MMX, build_mingw.sh --nt4 passes:
+#   MINGW_PREFIX=i586-w64-mingw32 WIN_TARGET=0x0400
+#   ARCH_FLAGS="-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2"
+MINGW_PREFIX ?= i686-w64-mingw32
+WIN_TARGET ?= 0x0500
+WIN_IE ?= 0x501
+ARCH_FLAGS ?= -mfpmath=sse -mfxsr -msse
+
+BASE_CFLAGS = -DWIN_TARGET=$(WIN_TARGET) -DWINVER=$(WIN_TARGET) -D_WIN32_WINNT=$(WIN_TARGET) -D_WIN64_WINNT=0x0502 -D_WIN32_IE=$(WIN_IE) $(ARCH_FLAGS)
 
 WARNINGS = -Wpedantic -Wall -Wextra -Wunused-function
 
@@ -29,11 +38,11 @@ ifdef CLANG
   WINDRES = windres
 else
   # MinGW GCC
-  CC = i686-w64-mingw32-gcc
-  CXX = i686-w64-mingw32-g++
-  LD = i686-w64-mingw32-g++
-  RANLIB = i686-w64-mingw32-ranlib
-  WINDRES = i686-w64-mingw32-windres
+  CC = $(MINGW_PREFIX)-gcc
+  CXX = $(MINGW_PREFIX)-g++
+  LD = $(MINGW_PREFIX)-g++
+  RANLIB = $(MINGW_PREFIX)-ranlib
+  WINDRES = $(MINGW_PREFIX)-windres
   LIBSMINGW = -lstdc++
   STRIPOPTION = -s
   WARNINGS += -Wconversion
@@ -42,8 +51,10 @@ ARFLAGS = rc
 
 # Environment variable windir always defined on Win32
 
-# Take care of changing Unix style '/' directory separator to '\' on Windows
-normalize = $(if $(windir),$(subst /,\,$1),$1)
+# Take care of changing Unix style '/' directory separator to '\' on Windows.
+# Only when actually running on Windows: windir is also set when cross compiling
+# from Linux, where backslashes would stop clean from deleting anything.
+normalize = $(if $(filter Windows_NT,$(OS)),$(subst /,\,$1),$1)
 
 PYTHON = python3
 

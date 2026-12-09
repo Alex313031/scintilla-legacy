@@ -19,7 +19,7 @@ yell() { echo -e "$0: $*" >&2; }
 die()  { yell "${RED}$* ${c0}"; exit 1; }
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="2.3.0"
+SCRIPTVER="2.4.1"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
@@ -29,8 +29,12 @@ cd "$HERE" || die "Failed to cd into $HERE"
 
 LOG_FILE="${HERE}/build.log"
 
-# The makefiles hardcode this toolchain prefix for Windows targets.
+# Toolchain prefix and target settings, passed to the makefiles. These are the
+# makefiles' own defaults (Windows 2000, SSE); --nt4 changes them.
 CROSS="i686-w64-mingw32"
+TARGET_NAME="Windows 2000+, SSE"
+TARGET_SUFFIX=""
+TARGET_ARGS=()
 
 LEXILLA_DIR="${HERE}/lexilla/src"
 SCINTILLA_DIR="${HERE}/scintilla/win32"
@@ -42,6 +46,7 @@ WANT_DEBUG=0
 WANT_CLEAN=0
 WANT_INCREMENTAL=0
 WANT_PACKAGE=0
+WANT_NT4=0
 VERBOSE=0
 
 CURRENT_STEP=1
@@ -53,7 +58,8 @@ Usage:
   $SCRIPTNAME [options]
 
 A script to cross compile Lexilla, Scintilla, and SciTE on Linux for legacy
-32 bit Windows (Windows 2000+, SSE) using MinGW.
+32 bit Windows using MinGW. The default target is Windows 2000+ on a CPU
+with SSE (Pentium III), built with the i686 toolchain.
 
 Options:
   -h, --help         Show this help
@@ -61,7 +67,11 @@ Options:
   -c, --clean        Remove build artifacts and exit
   -i, --incremental  Don't clean before building (the default is a full
                      rebuild). Don't mix with a change of --debug
+                     or --nt4
   -d, --debug        Make a debug build (unoptimized, with symbols)
+  --nt4              Experimental: target Windows NT 4 on a Pentium MMX
+                     (x87 floating point, no SSE) using the i586 toolchain.
+                     Packages into Release_NT4/ or Debug_NT4/
   -p, --package      After building, package a complete, runnable SciTE
                      (binaries, properties, docs and licenses) into
                      Release/, or Debug/ with --debug. That directory is
@@ -126,6 +136,28 @@ start_log() {
   printf '%s %s, started %s\n' "$SCRIPTNAME" "$SCRIPTVER" "$(date '+%Y-%m-%d %H:%M:%S')" > "$LOG_FILE"
 }
 
+# Switch the target settings to Windows NT 4 / Pentium MMX. The i586 toolchain
+# is normally not on PATH, so fall back to the i586 directory that sits beside
+# the i686 toolchain.
+select_nt4() {
+  CROSS="i586-w64-mingw32"
+  TARGET_NAME="Windows NT 4+, Pentium MMX"
+  TARGET_SUFFIX="_NT4"
+  TARGET_ARGS=( "MINGW_PREFIX=${CROSS}" "WIN_TARGET=0x0400"
+                "ARCH_FLAGS=-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2" )
+  if ! command -v "${CROSS}-gcc" >/dev/null; then
+    local i686_gcc sibling
+    i686_gcc=$(command -v i686-w64-mingw32-gcc || true)
+    if [ -n "$i686_gcc" ]; then
+      sibling="$(dirname "$(dirname "$i686_gcc")")/../i586/bin"
+      if [ -x "${sibling}/${CROSS}-gcc" ]; then
+        PATH="$(cd "$sibling" && pwd):${PATH}"
+        export PATH
+      fi
+    fi
+  fi
+}
+
 check_toolchain() {
   local tool
   for tool in gcc g++ ar ranlib windres; do
@@ -141,7 +173,7 @@ check_toolchain() {
 run_make() {
   local dir="$1"
   shift 1
-  make -C "$dir" windir=1 "$@"
+  make -C "$dir" windir=1 "${TARGET_ARGS[@]}" "$@"
 }
 
 # For --package: copy a complete, runnable SciTE into Release/ (or Debug/ for
@@ -176,21 +208,26 @@ clean_out() {
   execute "" "Failed to remove built binaries" \
       rm -f "${HERE}"/scite/bin/*.exe "${HERE}"/scite/bin/*.dll \
             "${HERE}"/scintilla/bin/*.dll "${HERE}"/lexilla/bin/*.dll
+}
+
+# Only for --clean: a build must not remove the package of the other target.
+clean_packages() {
   execute "" "Failed to remove package directories" \
-      rm -rf "${HERE}/Release" "${HERE}/Debug"
+      rm -rf "${HERE}/Release" "${HERE}/Debug" \
+             "${HERE}/Release_NT4" "${HERE}/Debug_NT4"
 }
 
 build_all() {
   local make_args=( -j"$JOB_COUNT" )
   local build_type="Release"
-  local outdir="${HERE}/Release"
+  local outdir="${HERE}/Release${TARGET_SUFFIX}"
   if [ "$WANT_DEBUG" == "1" ]; then
     make_args+=( DEBUG=1 )
     build_type="Debug"
-    outdir="${HERE}/Debug"
+    outdir="${HERE}/Debug${TARGET_SUFFIX}"
   fi
 
-  log "${GRE}Building Lexilla, Scintilla, and SciTE for Windows x86 using MinGW (%s)...${c0}\n" "$build_type"
+  log "${GRE}Building Lexilla, Scintilla, and SciTE for %s using %s (%s)...${c0}\n" "$TARGET_NAME" "$CROSS" "$build_type"
 
   # A fresh clone has no bin/ directories, since everything in them is ignored.
   mkdir -p "${HERE}/lexilla/bin" "${HERE}/scintilla/bin" "${HERE}/scite/bin"
@@ -240,6 +277,9 @@ while :; do
     -p|--package)
         WANT_PACKAGE=1
         ;;
+    --nt4)
+        WANT_NT4=1
+        ;;
     -d|--debug)
         WANT_DEBUG=1
         ;;
@@ -276,6 +316,10 @@ if [ "$WANT_CLEAN" == "1" ] && [ "$WANT_PACKAGE" == "1" ]; then
   die "Cannot specify both --clean and --package"
 fi
 
+if [ "$WANT_NT4" == "1" ]; then
+  select_nt4
+fi
+
 start_log
 check_toolchain
 
@@ -283,6 +327,7 @@ if [ "$WANT_CLEAN" == "1" ]; then
   TOTAL_STEPS=3
   log "${YEL}Cleaning build artifacts...${c0}\n"
   clean_out
+  clean_packages
   log "${GRE}Done cleaning.${c0}\n"
   exit 0
 fi

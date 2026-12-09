@@ -36,6 +36,8 @@ __pycache__/
 *.ilk
 /Debug/
 /Release/
+/Debug_NT4/
+/Release_NT4/
 /build.log
 /build.log.old
 # Copied from scite/src/ by the build; the tracked originals live there

@@ -131,6 +131,7 @@ using Microsoft::WRL::ComPtr;
 #include "ScintillaBase.h"
 
 #include "WinTypes.h"
+#include "LegacyWin.h"
 #include "PlatWin.h"
 #if defined(USE_D2D)
 #include "SurfaceD2D.h"
@@ -867,7 +868,7 @@ bool ScintillaWin::UpdateRenderingParams(bool force) noexcept {
 			return false;
 		}
 	}
-	const HWND hRootWnd = ::GetAncestor(MainHWND(), GA_ROOT);
+	const HWND hRootWnd = Legacy::RootWindow(MainHWND());
 	const HMONITOR monitor = Internal::MonitorFromWindowHandleScaling(hRootWnd);
 	if (!force && monitor == hCurrentMonitor && renderingParams->defaultRenderingParams) {
 		return false;
@@ -2688,7 +2689,7 @@ void ScintillaWin::ScrollText(Sci::Line /* linesToMove */) {
 }
 
 void ScintillaWin::NotifyCaretMove() {
-	NotifyWinEvent(EVENT_OBJECT_LOCATIONCHANGE, MainHWND(), OBJID_CARET, CHILDID_SELF);
+	Legacy::NotifyWinEvent(EVENT_OBJECT_LOCATIONCHANGE, MainHWND(), OBJID_CARET, CHILDID_SELF);
 }
 
 void ScintillaWin::UpdateSystemCaret() {

@@ -74,6 +74,7 @@ using Microsoft::WRL::ComPtr;
 #include "DBCS.h"
 
 #include "WinTypes.h"
+#include "LegacyWin.h"
 #include "PlatWin.h"
 #include "ListBox.h"
 #if defined(USE_D2D)
@@ -157,7 +158,7 @@ HMONITOR MonitorFromWindowHandleScaling(HWND hWnd) noexcept {
 	constexpr DWORD monitorFlags = MONITOR_DEFAULTTONEAREST;
 
 	if (!fnSetThreadDpiAwarenessContext) {
-		return ::MonitorFromWindow(hWnd, monitorFlags);
+		return Legacy::MonitorFromWindow(hWnd, monitorFlags);
 	}
 
 	// Temporarily switching to PerMonitorV2 to retrieve correct monitor via MonitorFromRect() in case of active GDI scaling.
@@ -166,7 +167,7 @@ HMONITOR MonitorFromWindowHandleScaling(HWND hWnd) noexcept {
 
 	RECT rect;
 	::GetWindowRect(hWnd, &rect);
-	const HMONITOR monitor = ::MonitorFromRect(&rect, monitorFlags);
+	const HMONITOR monitor = Legacy::MonitorFromRect(&rect, monitorFlags);
 
 	fnSetThreadDpiAwarenessContext(oldContext);
 	return monitor;
@@ -176,7 +177,7 @@ float GetDeviceScaleFactorWhenGdiScalingActive(HWND hWnd) noexcept {
 	if (fnAreDpiAwarenessContextsEqual) {
 		PLATFORM_ASSERT(fnGetWindowDpiAwarenessContext && fnGetScaleFactorForMonitor);
 		if (fnAreDpiAwarenessContextsEqual(DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED, fnGetWindowDpiAwarenessContext(hWnd))) {
-			const HWND hRootWnd = ::GetAncestor(hWnd, GA_ROOT); // Scale factor applies to entire (root) window.
+			const HWND hRootWnd = Legacy::RootWindow(hWnd); // Scale factor applies to entire (root) window.
 			const HMONITOR hMonitor = MonitorFromWindowHandleScaling(hRootWnd);
 			DEVICE_SCALE_FACTOR deviceScaleFactor;
 			if (S_OK == fnGetScaleFactorForMonitor(hMonitor, &deviceScaleFactor))
@@ -191,7 +192,7 @@ UINT DpiForWindow(WindowID wid) noexcept {
 		return fnGetDpiForWindow(HwndFromWindowID(wid));
 	}
 	if (fnGetDpiForMonitor) {
-		HMONITOR hMonitor = ::MonitorFromWindow(HwndFromWindowID(wid), MONITOR_DEFAULTTONEAREST);
+		HMONITOR hMonitor = Legacy::MonitorFromWindow(HwndFromWindowID(wid), MONITOR_DEFAULTTONEAREST);
 		UINT dpiX = 0;
 		UINT dpiY = 0;
 		if (fnGetDpiForMonitor(hMonitor, 0 /*MDT_EFFECTIVE_DPI*/, &dpiX, &dpiY) == S_OK) {
@@ -329,7 +330,7 @@ namespace {
 RECT RectFromMonitor(HMONITOR hMonitor) noexcept {
 	MONITORINFO mi = {};
 	mi.cbSize = sizeof(mi);
-	if (GetMonitorInfo(hMonitor, &mi)) {
+	if (Legacy::MonitorInfo(hMonitor, &mi)) {
 		return mi.rcWork;
 	}
 	RECT rc = {0, 0, 0, 0};
@@ -353,7 +354,7 @@ void Window::SetPositionRelative(PRectangle rc, const Window *relativeTo) {
 
 		const RECT rcMonitor = RectFromPRectangle(rc);
 
-		HMONITOR hMonitor = MonitorFromRect(&rcMonitor, MONITOR_DEFAULTTONEAREST);
+		HMONITOR hMonitor = Legacy::MonitorFromRect(&rcMonitor, MONITOR_DEFAULTTONEAREST);
 		// If hMonitor is NULL, that's just the main screen anyways.
 		const RECT rcWork = RectFromMonitor(hMonitor);
 
@@ -674,7 +675,7 @@ PRectangle Window::GetMonitorRect(Point pt) {
 	const PRectangle rcPosition = GetPosition();
 	const POINT ptDesktop = {static_cast<LONG>(pt.x + rcPosition.left),
 		static_cast<LONG>(pt.y + rcPosition.top)};
-	HMONITOR hMonitor = MonitorFromPoint(ptDesktop, MONITOR_DEFAULTTONEAREST);
+	HMONITOR hMonitor = Legacy::MonitorFromPoint(ptDesktop, MONITOR_DEFAULTTONEAREST);
 
 	const RECT rcWork = RectFromMonitor(hMonitor);
 	if (rcWork.left < rcWork.right) {

@@ -1777,10 +1777,27 @@ void CentreOverWindow(HWND hDlg, HWND hOver) noexcept {
 	int x = rcOver.left + ((rcOver.right - rcOver.left) - width) / 2;
 	int y = rcOver.top + ((rcOver.bottom - rcOver.top) - height) / 2;
 
-	MONITORINFO mi {};
-	mi.cbSize = sizeof(mi);
-	if (::GetMonitorInfo(::MonitorFromWindow(hOver, MONITOR_DEFAULTTONEAREST), &mi)) {
-		const RECT &rcWork = mi.rcWork;
+	// The multiple monitor functions are not available on Windows NT 4 so find
+	// them at run time and fall back to the work area of the only monitor.
+	using MonitorFromWindowSig = HMONITOR(WINAPI *)(HWND, DWORD);
+	using GetMonitorInfoSig = BOOL(WINAPI *)(HMONITOR, LPMONITORINFO);
+	const MonitorFromWindowSig fnMonitorFromWindow =
+		DLLFunction<MonitorFromWindowSig>(L"user32.dll", "MonitorFromWindow");
+	const GetMonitorInfoSig fnGetMonitorInfo =
+		DLLFunction<GetMonitorInfoSig>(L"user32.dll", "GetMonitorInfoW");
+	RECT rcWork {};
+	bool haveWork = false;
+	if (fnMonitorFromWindow && fnGetMonitorInfo) {
+		MONITORINFO mi {};
+		mi.cbSize = sizeof(mi);
+		if (fnGetMonitorInfo(fnMonitorFromWindow(hOver, MONITOR_DEFAULTTONEAREST), &mi)) {
+			rcWork = mi.rcWork;
+			haveWork = true;
+		}
+	} else {
+		haveWork = ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0) != 0;
+	}
+	if (haveWork) {
 		x = std::max<int>(rcWork.left, std::min<int>(x, rcWork.right - width));
 		y = std::max<int>(rcWork.top, std::min<int>(y, rcWork.bottom - height));
 	}

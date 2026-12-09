@@ -204,26 +204,19 @@ using SystemParametersInfoForDpiSig = BOOL (WINAPI *)(
 
 SystemParametersInfoForDpiSig fnSystemParametersInfoForDpi;
 
-// Using VerifyVersionInfo on Windows 10 will pretend its Windows 8
+// Using GetVersionEx on Windows 10 will pretend its Windows 8
 // but that is good enough for switching UI elements to flatter.
-// The VersionHelpers.h functions can't be used as they aren't supported by GCC.
+// VerifyVersionInfo is not used as it is not available before Windows 2000.
 
 bool UIShouldBeFlat() noexcept {
-	OSVERSIONINFOEX osvi = OSVERSIONINFOEX();
-	osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEX);
-	osvi.dwMajorVersion = 6;
-	osvi.dwMinorVersion = 2;
-
-	constexpr BYTE op = VER_GREATER_EQUAL;
-	DWORDLONG dwlConditionMask = 0;
-	VER_SET_CONDITION(dwlConditionMask, VER_MAJORVERSION, op);
-	VER_SET_CONDITION(dwlConditionMask, VER_MINORVERSION, op);
-
-	return VerifyVersionInfo(
-		       &osvi,
-		       VER_MAJORVERSION | VER_MINORVERSION |
-		       VER_SERVICEPACKMAJOR | VER_SERVICEPACKMINOR,
-		       dwlConditionMask);
+	OSVERSIONINFOW osvi {};
+	osvi.dwOSVersionInfoSize = sizeof(osvi);
+	if (!::GetVersionExW(&osvi)) {
+		return false;
+	}
+	// Windows 8 is version 6.2
+	return (osvi.dwMajorVersion > 6) ||
+		((osvi.dwMajorVersion == 6) && (osvi.dwMinorVersion >= 2));
 }
 
 constexpr int iconSizeSmall = 16;
@@ -291,7 +284,12 @@ SciTEWin::SciTEWin(Extension *ext) : SciTEBase(ext) {
 		// Prevent a flashing console window whenever Lua calls os.execute or
 		// io.popen by creating a hidden console to share.
 		::AllocConsole();
-		::ShowWindow(::GetConsoleWindow(), SW_HIDE);
+		// GetConsoleWindow is not available before Windows 2000 so find it at run time
+		using GetConsoleWindowSig = HWND(WINAPI *)();
+		if (GetConsoleWindowSig fnGetConsoleWindow =
+			DLLFunction<GetConsoleWindowSig>(L"kernel32.dll", "GetConsoleWindow")) {
+			::ShowWindow(fnGetConsoleWindow(), SW_HIDE);
+		}
 	}
 
 	tbLarge = props.GetInt("toolbar.large");

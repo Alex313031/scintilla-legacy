@@ -10,6 +10,16 @@
 # This assignment also ends the .SUFFIXES rule so the tab indented lines below are not taken as its recipe
 WINDRES ?= windres
 
+# Legacy Windows target, overridable on the command line.
+# Defaults: Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III.
+# For Windows NT 4 on a Pentium MMX, build_mingw.sh --nt4 passes:
+#   MINGW_PREFIX=i586-w64-mingw32 WIN_TARGET=0x0400
+#   ARCH_FLAGS="-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2"
+MINGW_PREFIX ?= i686-w64-mingw32
+WIN_TARGET ?= 0x0500
+WIN_IE ?= 0x501
+ARCH_FLAGS ?= -mfpmath=sse -mfxsr -msse
+
 # normalize changes Unix style '/' directory separator to '\' for Windows shell
 ifeq (\,$(shell echo \\))
 	SHELL_TYPE = sh
@@ -33,11 +43,11 @@ ifdef CLANG
 	DEFINES += -D_CRT_SECURE_NO_DEPRECATE
 	BASE_FLAGS += -fsanitize=$(SANITIZE)
 else
-	CC = i686-w64-mingw32-gcc
-	CXX = i686-w64-mingw32-g++
-	LD = i686-w64-mingw32-g++
-	RANLIB = i686-w64-mingw32-ranlib
-	WINDRES = i686-w64-mingw32-windres
+	CC = $(MINGW_PREFIX)-gcc
+	CXX = $(MINGW_PREFIX)-g++
+	LD = $(MINGW_PREFIX)-g++
+	RANLIB = $(MINGW_PREFIX)-ranlib
+	WINDRES = $(MINGW_PREFIX)-windres
 	# Only enable conversion warnings for C++ as Lua implementation less type-safe
 	CXXFLAGS += -Wconversion
 	SUBSYSTEM_OPT = -Xlinker --subsystem -Xlinker windows
@@ -51,9 +61,8 @@ else
 	COPY = cp -a
 endif
 
-# Always target Windows 2000, which does not support themes, so turn them off
-# and don't link uxtheme
-DEFINES += -DDISABLE_THEMES -DWIN_TARGET=0x0500 -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 -D_WIN64_WINNT=0x0502 -D_WIN32_IE=0x501
+# The legacy targets do not support themes, so turn them off and don't link uxtheme
+DEFINES += -DDISABLE_THEMES -DWIN_TARGET=$(WIN_TARGET) -DWINVER=$(WIN_TARGET) -D_WIN32_WINNT=$(WIN_TARGET) -D_WIN64_WINNT=0x0502 -D_WIN32_IE=$(WIN_IE)
 
 PROG = ../bin/SciTE.exe
 PROGSTATIC = ../bin/Sc1.exe
@@ -68,8 +77,7 @@ LIBS += -lgdi32 -luser32 -limm32 -lole32 -luuid -loleaut32 -lshell32 -lcomdlg32 
 CXXFLAGS += -std=c++20
 
 DEFINES += -D$(if $(DEBUG),DEBUG,NDEBUG)
-# SSE only (no SSE2) so it runs on Pentium III
-BASE_FLAGS += -mfpmath=sse -mfxsr -msse
+BASE_FLAGS += $(ARCH_FLAGS)
 BASE_FLAGS += $(if $(DEBUG),-g,-O3)
 
 ifndef DEBUG
