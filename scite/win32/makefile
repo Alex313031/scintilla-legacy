@@ -7,6 +7,7 @@
 .PHONY: all clean analyze depend
 
 .SUFFIXES: .cxx .properties
+# This assignment also ends the .SUFFIXES rule so the tab indented lines below are not taken as its recipe
 WINDRES ?= windres
 
 # normalize changes Unix style '/' directory separator to '\' for Windows shell
@@ -17,7 +18,7 @@ else
 	normalize = $(subst /,\,$1)
 endif
 
-PYTHON = $(if $(windir),pyw,python3)
+PYTHON = python3
 
 WARNINGS += -Wall -pedantic -Wextra
 
@@ -32,37 +33,27 @@ ifdef CLANG
 	DEFINES += -D_CRT_SECURE_NO_DEPRECATE
 	BASE_FLAGS += -fsanitize=$(SANITIZE)
 else
+	CC = i686-w64-mingw32-gcc
+	CXX = i686-w64-mingw32-g++
+	LD = i686-w64-mingw32-g++
+	RANLIB = i686-w64-mingw32-ranlib
+	WINDRES = i686-w64-mingw32-windres
 	# Only enable conversion warnings for C++ as Lua implementation less type-safe
 	CXXFLAGS += -Wconversion
 	SUBSYSTEM_OPT = -Xlinker --subsystem -Xlinker windows
 endif
 
 ifeq ($(OS),Windows_NT)
-	ifndef CLANG
-		CC = gcc
-	endif
 	DEL = $(if $(wildcard $(dir $(SHELL))rm.exe), $(dir $(SHELL))rm.exe -f, del)
 	COPY = $(if $(wildcard $(dir $(SHELL))cp.exe), $(dir $(SHELL))cp.exe -a, xcopy /Y)
-	VER = cmd /c ver
-	# Discover Windows version by running 'VER' command and parsing output
-	# For Windows 2000 looks like:Microsoft Windows 2000 [Version 5.00.2195]
-	WINVERWORDS:=$(wordlist 1,2,$(subst ., ,$(lastword $(shell $(VER)))))
-	WINVER:=$(firstword $(WINVERWORDS)).$(lastword $(WINVERWORDS))
-	# Windows NT 4 and Windows 2000 do not support themes so turn off
-	ifeq '$(WINVER)' '4.0'
-		DEFINES += -DDISABLE_THEMES -DWIN_TARGET=0x0400
-	else
-		ifeq '$(WINVER)' '5.00'
-			DEFINES += -DDISABLE_THEMES
-		else
-			LIBS += -luxtheme
-		endif
-	endif
 else
 	DEL = rm -f
 	COPY = cp -a
-	LIBS += -luxtheme
 endif
+
+# Always target Windows 2000, which does not support themes, so turn them off
+# and don't link uxtheme
+DEFINES += -DDISABLE_THEMES -DWIN_TARGET=0x0500 -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 -D_WIN64_WINNT=0x0502 -D_WIN32_IE=0x501
 
 PROG = ../bin/SciTE.exe
 PROGSTATIC = ../bin/Sc1.exe
@@ -74,14 +65,16 @@ vpath %.a ../../lexilla/bin ../../scintilla/bin
 
 LIBS += -lgdi32 -luser32 -limm32 -lole32 -luuid -loleaut32 -lshell32 -lcomdlg32 -lcomctl32 -ladvapi32
 
-CXXFLAGS += --std=c++20
+CXXFLAGS += -std=c++20
 
 DEFINES += -D$(if $(DEBUG),DEBUG,NDEBUG)
+# SSE only (no SSE2) so it runs on Pentium III
+BASE_FLAGS += -mfpmath=sse -mfxsr -msse
 BASE_FLAGS += $(if $(DEBUG),-g,-O3)
 
 ifndef DEBUG
 	ifndef CLANG
-		STRIPFLAG="-Wl,-s"
+		STRIPFLAG = -s
 	endif
 endif
 
@@ -108,7 +101,7 @@ RCINCLUDEDIRS=--include-dir ../src
 
 CBASEFLAGS = $(LUA_DEFINES) $(WIDEFLAGS)
 
-LDFLAGS += -mwindows -municode
+LDFLAGS += -municode -static-libgcc -static-libstdc++
 
 %.o: %.cxx
 	$(CXX) $(DEFINES) $(INCLUDES) $(WARNINGS) $(CPPFLAGS) $(BASE_FLAGS) $(CXXFLAGS) -c $< -o $@

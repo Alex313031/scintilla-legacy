@@ -15,28 +15,39 @@ DIR_BIN=../bin
 COMPONENT = $(DIR_BIN)/Scintilla.dll
 LIBSCI = $(DIR_BIN)/libscintilla.a
 
-WARNINGS = -Wpedantic -Wall -Wextra
+# Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III
+BASE_CFLAGS = -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 -D_WIN64_WINNT=0x0502 -D_WIN32_IE=0x501 -mfpmath=sse -mfxsr -msse
+
+WARNINGS = -Wpedantic -Wall -Wextra -Wunused-function
+
+DEFINES += -D_CRT_SECURE_NO_DEPRECATE
 
 ifdef CLANG
+  CC = clang
   CXX = clang++
+  RANLIB = ranlib
+  WINDRES = windres
 else
   # MinGW GCC
+  CC = i686-w64-mingw32-gcc
+  CXX = i686-w64-mingw32-g++
+  LD = i686-w64-mingw32-g++
+  RANLIB = i686-w64-mingw32-ranlib
+  WINDRES = i686-w64-mingw32-windres
   LIBSMINGW = -lstdc++
   STRIPOPTION = -s
   WARNINGS += -Wconversion
 endif
 ARFLAGS = rc
-RANLIB ?= ranlib
-WINDRES ?= windres
 
 # Environment variable windir always defined on Win32
 
 # Take care of changing Unix style '/' directory separator to '\' on Windows
 normalize = $(if $(windir),$(subst /,\,$1),$1)
 
-PYTHON = $(if $(windir),pyw,python3)
+PYTHON = python3
 
-ifdef windir
+ifeq ($(OS),Windows_NT)
   DEL = $(if $(wildcard $(dir $(SHELL))rm.exe), $(dir $(SHELL))rm.exe -f, del /q)
 else
   DEL = rm -f
@@ -45,25 +56,25 @@ endif
 vpath %.h ../src ../include
 vpath %.cxx ../src
 
-LDFLAGS=-shared -static -mwindows
+LDFLAGS = -shared -static -static-libgcc -static-libstdc++ -municode
 LIBS=-lgdi32 -luser32 -limm32 -lole32 -luuid -loleaut32 -ladvapi32 $(LIBSMINGW)
 
 INCLUDES=-I ../include -I ../src
 
-BASE_FLAGS += $(WARNINGS)
+BASE_FLAGS += $(BASE_CFLAGS) $(WARNINGS)
 
 ifdef NO_CXX11_REGEX
   DEFINES += -DNO_CXX11_REGEX
 endif
 
-DEFINES += -D$(if $(DEBUG),DEBUG,NDEBUG)
+DEFINES += -D$(if $(DEBUG),DEBUG,NDEBUG) -DUNICODE -D_UNICODE
 BASE_FLAGS += $(if $(DEBUG),-g,-O3)
 
 ifndef DEBUG
   STRIPFLAG=$(STRIPOPTION)
 endif
 
-CXX_BASE_FLAGS =--std=c++20 $(BASE_FLAGS)
+CXX_BASE_FLAGS = -std=c++20 $(BASE_FLAGS)
 CXX_ALL_FLAGS =$(DEFINES) $(INCLUDES) $(CXX_BASE_FLAGS)
 
 all:	$(COMPONENT) $(LIBSCI)

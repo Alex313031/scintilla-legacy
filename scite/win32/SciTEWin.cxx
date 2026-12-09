@@ -35,7 +35,8 @@
 #include <richedit.h>
 #include <windowsx.h>
 #include <shlobj.h>
-#include <Htmlhelp.h>
+// Lower case so it is found on case-sensitive file systems when cross compiling
+#include <htmlhelp.h>
 
 #include "SciTEWin.h"
 
@@ -62,6 +63,10 @@ const GUI::gui_char appName[] = GUI_TEXT("SciTE");
 #endif
 
 namespace {
+
+// Smallest size, in pixels, the main window can be resized to
+constexpr int minWindowWidth = 400;
+constexpr int minWindowHeight = 300;
 
 #if !defined(STATIC_BUILD)
 const GUI::gui_char scintillaName[] = GUI_TEXT("Scintilla.DLL");
@@ -2170,6 +2175,9 @@ LRESULT SciTEWin::WndProc(UINT iMessage, WPARAM wParam, LPARAM lParam) {
 
 		case WM_GETMINMAXINFO: {
 				MINMAXINFO *pmmi = PtrParam<MINMAXINFO *>(lParam);
+				// Minimum size the main window can be resized to
+				pmmi->ptMinTrackSize.x = minWindowWidth;
+				pmmi->ptMinTrackSize.y = minWindowHeight;
 				if (fullScreen) {
 					pmmi->ptMaxSize.x = ::GetSystemMetrics(SM_CXSCREEN) +
 							    (2 * ::GetSystemMetrics(SM_CXSIZEFRAME));
@@ -2179,9 +2187,8 @@ LRESULT SciTEWin::WndProc(UINT iMessage, WPARAM wParam, LPARAM lParam) {
 							    (2 * ::GetSystemMetrics(SM_CYSIZEFRAME));
 					pmmi->ptMaxTrackSize.x = pmmi->ptMaxSize.x;
 					pmmi->ptMaxTrackSize.y = pmmi->ptMaxSize.y;
-					return 0;
 				}
-				return ::DefWindowProc(MainHWND(), iMessage, wParam, lParam);
+				return 0;
 			}
 
 		case WM_INITMENU:
@@ -2435,6 +2442,7 @@ void RestrictDLLPath() noexcept {
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR, int) {
 
+	InitCommonControls();
 	RestrictDLLPath();
 
 	if (!SetScitePath()) {

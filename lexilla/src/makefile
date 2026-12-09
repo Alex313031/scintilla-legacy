@@ -22,7 +22,11 @@ WARNINGS = -Wpedantic -Wall -Wextra
 ifdef windir
     SHARED_NAME = lexilla
     SHAREDEXTENSION = dll
+ifdef CLANG
     WINDRES ?= windres
+else
+    WINDRES = i686-w64-mingw32-windres
+endif
     VERSION_RESOURCE = $(DIR_O)/LexillaVersion.o
 else
     SHARED_NAME = liblexilla
@@ -41,7 +45,13 @@ endif
 LEXILLA=$(DIR_BIN)/$(SHARED_NAME).$(SHAREDEXTENSION)
 LIBLEXILLA=$(DIR_BIN)/liblexilla.a
 
-BASE_FLAGS += --std=c++20
+ifdef windir
+# Legacy Windows target: Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III
+BASE_CFLAGS = -DWINVER=0x0500 -D_WIN32_WINNT=0x0500 -D_WIN64_WINNT=0x0502 -D_WIN32_IE=0x501 -mfpmath=sse -mfxsr -msse
+DEFINES += -DUNICODE -D_UNICODE
+endif
+
+BASE_FLAGS += -std=c++20 $(BASE_CFLAGS)
 
 ifdef CLANG
 CXX = clang++
@@ -49,10 +59,20 @@ ifdef windir
 # Clang on Win32 uses MSVC headers so will complain about strcpy without this
 DEFINES += -D_CRT_SECURE_NO_DEPRECATE=1
 endif
+else
+ifdef windir
+# MinGW cross toolchain is only for Windows targets; native builds use the host compiler
+CC = i686-w64-mingw32-gcc
+CXX = i686-w64-mingw32-g++
+LD = i686-w64-mingw32-g++
+ifndef DEBUG
+STRIPFLAG = -s
+endif
+endif
 endif
 
 ifdef windir
-    LDFLAGS += -mwindows
+    LDFLAGS += -municode -static-libgcc -static-libstdc++
 	ifndef CLANG
 	    LDFLAGS += -Wl,--kill-at
 	endif
@@ -63,15 +83,19 @@ endif
 # Take care of changing Unix style '/' directory separator to '\' on Windows
 normalize = $(if $(windir),$(subst /,\,$1),$1)
 
-PYTHON = $(if $(windir),pyw,python3)
+PYTHON = python3
 
 ifdef windir
+    RANLIB = i686-w64-mingw32-ranlib
+ifeq ($(OS),Windows_NT)
     DEL = $(if $(wildcard $(dir $(SHELL))rm.exe), $(dir $(SHELL))rm.exe -f, del /q)
 else
     DEL = rm -f
 endif
-
-RANLIB ?= ranlib
+else
+    RANLIB ?= ranlib
+    DEL = rm -f
+endif
 
 SCINTILLA_INCLUDE = ../../scintilla/include
 
@@ -130,7 +154,7 @@ LEXLIB_OBJS=\
 LEXILLA_OBJS := $(addprefix $(DIR_O)/, $(OBJS) $(LEXLIB_OBJS) $(LEXERS:.cxx=.o))
 
 $(LEXILLA): $(LEXILLA_OBJS) $(VERSION_RESOURCE)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -o $@
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(STRIPFLAG) $^ -o $@
 
 $(LIBLEXILLA):  $(LEXILLA_OBJS)
 ifeq ($(SHAREDEXTENSION),dylib)

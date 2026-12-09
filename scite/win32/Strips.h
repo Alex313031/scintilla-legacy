@@ -10,6 +10,15 @@
 
 void ComboBoxAppend(HWND hWnd, const GUI::gui_string &gs) noexcept;
 
+// Not in headers older than Windows Vista / 8.1.
+// Older systems never send WM_DPICHANGED.
+#ifndef USER_DEFAULT_SCREEN_DPI
+#define USER_DEFAULT_SCREEN_DPI 96
+#endif
+#ifndef WM_DPICHANGED
+#define WM_DPICHANGED 0x02E0
+#endif
+
 class BaseWin : public GUI::Window {
 protected:
 	const ILocalize *localiser = nullptr;

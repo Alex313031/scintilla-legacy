@@ -34,10 +34,20 @@
 #if !defined(NOMINMAX)
 #define NOMINMAX
 #endif
-#undef _WIN32_WINNT
-#define _WIN32_WINNT 0x0A00
-#undef WINVER
-#define WINVER 0x0A00
+// Legacy Windows: default to the Windows 2000 API level unless the build says otherwise
+#ifdef WIN_TARGET
+ #undef _WIN32_WINNT
+ #undef WINVER
+ #define _WIN32_WINNT WIN_TARGET
+ #define WINVER WIN_TARGET
+#else
+ #ifndef _WIN32_WINNT
+  #define _WIN32_WINNT 0x0500
+ #endif
+ #ifndef WINVER
+  #define WINVER 0x0500
+ #endif
+#endif
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
 #include <commctrl.h>
@@ -45,6 +55,24 @@
 #include <windowsx.h>
 #include <zmouse.h>
 #include <ole2.h>
+
+// Messages and constants newer than the Windows 2000 headers.
+// Older systems never send these messages and fail the queries harmlessly.
+#ifndef WM_MOUSEHWHEEL
+#define WM_MOUSEHWHEEL 0x020E
+#endif
+#ifndef WM_DPICHANGED
+#define WM_DPICHANGED 0x02E0
+#endif
+#ifndef WM_DPICHANGED_AFTERPARENT
+#define WM_DPICHANGED_AFTERPARENT 0x02E3
+#endif
+#ifndef UNICODE_NOCHAR
+#define UNICODE_NOCHAR 0xFFFF
+#endif
+#ifndef SPI_GETWHEELSCROLLCHARS
+#define SPI_GETWHEELSCROLLCHARS 0x006C
+#endif
 
 #include <wrl.h>
 using Microsoft::WRL::ComPtr;
