@@ -19,7 +19,7 @@ yell() { echo -e "$0: $*" >&2; }
 die()  { yell "${RED}$* ${c0}"; exit 1; }
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="2.0.0"
+SCRIPTVER="2.2.0"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
@@ -41,6 +41,7 @@ JOB_COUNT=$(getconf _NPROCESSORS_ONLN)
 WANT_DEBUG=0
 WANT_CLEAN=0
 WANT_INCREMENTAL=0
+WANT_PACKAGE=0
 VERBOSE=0
 
 CURRENT_STEP=1
@@ -61,6 +62,10 @@ Options:
   -i, --incremental  Don't clean before building (the default is a full
                      rebuild). Don't mix with a change of --debug
   -d, --debug        Make a debug build (unoptimized, with symbols)
+  -p, --package      After building, package a complete, runnable SciTE
+                     (binaries, properties, docs and licenses) into
+                     Release/, or Debug/ with --debug. That directory is
+                     wiped and refilled each time
   -j, --jobs N       Number of parallel make jobs (default: $JOB_COUNT)
   -v, --verbose      Log build output to the console as well as build.log
 
@@ -139,6 +144,27 @@ run_make() {
   make -C "$dir" windir=1 "$@"
 }
 
+# For --package: copy a complete, runnable SciTE into Release/ (or Debug/ for
+# --debug), mirroring what upstream's scite/zipwscite.bat ships: binaries, properties,
+# licenses, and the docs that the Help menu opens.
+package_out() {
+  local outdir="$1"
+  local cpflags="-f"
+  if [ "$VERBOSE" == "1" ]; then
+    cpflags+=" -v"
+  fi
+  # Start from an empty directory so stale files from older builds can't linger.
+  rm -rf "$outdir"
+  mkdir -p "$outdir"
+  cp $cpflags "${HERE}"/scite/bin/*.exe "${HERE}"/scite/bin/*.dll \
+              "${HERE}"/scite/bin/*.properties \
+              "${HERE}"/scite/License.txt \
+              "${HERE}"/scite/doc/*.html "${HERE}"/scite/doc/*.png \
+              "${HERE}"/scite/doc/*.jpg "${HERE}"/scite/doc/*.1 \
+              "$outdir"/
+  cp $cpflags "${HERE}/scite/lua/COPYRIGHT" "$outdir/luaCOPYRIGHT"
+}
+
 clean_out() {
   local dir
   for dir in "$LEXILLA_DIR" "$SCINTILLA_DIR" "$SCITE_DIR"; do
@@ -150,14 +176,18 @@ clean_out() {
   execute "" "Failed to remove built binaries" \
       rm -f "${HERE}"/scite/bin/*.exe "${HERE}"/scite/bin/*.dll \
             "${HERE}"/scintilla/bin/*.dll
+  execute "" "Failed to remove package directories" \
+      rm -rf "${HERE}/Release" "${HERE}/Debug"
 }
 
 build_all() {
   local make_args=( -j"$JOB_COUNT" )
   local build_type="Release"
+  local outdir="${HERE}/Release"
   if [ "$WANT_DEBUG" == "1" ]; then
     make_args+=( DEBUG=1 )
     build_type="Debug"
+    outdir="${HERE}/Debug"
   fi
 
   log "${GRE}Building Lexilla, Scintilla, and SciTE for Windows x86 using MinGW (%s)...${c0}\n" "$build_type"
@@ -175,10 +205,19 @@ build_all() {
 
   local warnings
   warnings=$(grep -c 'warning:' "$LOG_FILE" || true)
+  if [ "$WANT_PACKAGE" == "1" ]; then
+    execute "Packaging to ${outdir#"$HERE"/}/" "Packaging failed" package_out "$outdir"
+  else
+    outdir="${HERE}/scite/bin"
+  fi
+
   log "${GRE}Done! %s compiler warnings, log at ${CYA}%s${c0}\n" "$warnings" "$LOG_FILE"
+  if [ "$WANT_PACKAGE" == "1" ]; then
+    log "${GRE}Packaged %s files to ${CYA}%s${c0}\n" "$(find "$outdir" -type f | wc -l)" "$outdir"
+  fi
   log "${GRE}Binaries:${c0}\n"
   local f
-  for f in "${HERE}"/scite/bin/*.exe "${HERE}"/scite/bin/*.dll; do
+  for f in "$outdir"/*.exe "$outdir"/*.dll; do
     [ -f "$f" ] || continue
     log "  %-28s %9s bytes\n" "${f#"$HERE"/}" "$(stat -c %s "$f")"
   done
@@ -197,6 +236,9 @@ while :; do
         ;;
     -i|--incremental)
         WANT_INCREMENTAL=1
+        ;;
+    -p|--package)
+        WANT_PACKAGE=1
         ;;
     -d|--debug)
         WANT_DEBUG=1
@@ -230,6 +272,9 @@ done
 if [ "$WANT_CLEAN" == "1" ] && [ "$WANT_INCREMENTAL" == "1" ]; then
   die "Cannot specify both --clean and --incremental"
 fi
+if [ "$WANT_CLEAN" == "1" ] && [ "$WANT_PACKAGE" == "1" ]; then
+  die "Cannot specify both --clean and --package"
+fi
 
 start_log
 check_toolchain
@@ -245,6 +290,9 @@ fi
 TOTAL_STEPS=6
 if [ "$WANT_INCREMENTAL" == "1" ]; then
   TOTAL_STEPS=3
+fi
+if [ "$WANT_PACKAGE" == "1" ]; then
+  TOTAL_STEPS=$((TOTAL_STEPS + 1))
 fi
 build_all
 
