@@ -1,0 +1,87 @@
+name: Build Scintilla/SciTE for Legacy Windows
+
+on:
+  workflow_dispatch:
+
+# Cancel a superseded run when new commits are pushed to the same branch/PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: only checkout needs the token. Artifact upload uses the
+# runtime token, not GITHUB_TOKEN scopes. Widen to contents:write only if this
+# workflow later publishes releases.
+permissions:
+  contents: read
+
+# Update MinGW version here
+env:
+  MINGW_BASE_URL: https://github.com/Alex313031/mingw-build/releases/download/20261108
+
+jobs:
+  build:
+    name: Build with MinGW
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # make, wget and unzip are already on the runner image, and the
+      # toolchains only need libzstd from the host, so nothing is installed.
+      - name: Download Custom MinGW
+        run: |
+          for arch in i586 i686 x64; do
+            wget --no-verbose "${MINGW_BASE_URL}/mingw_gcc_linux_${arch}.zip"
+            unzip -q -o "mingw_gcc_linux_${arch}.zip" -d "$HOME"
+            rm -f "mingw_gcc_linux_${arch}.zip"
+          done
+          # Fail fast if any cross-compiler can't run on this host.
+          "$HOME/i586/bin/i586-w64-mingw32-g++" --version
+          "$HOME/i686/bin/i686-w64-mingw32-g++" --version
+          "$HOME/x64/bin/x86_64-w64-mingw32-g++" --version
+          echo "$HOME/x64/bin" >> "$GITHUB_PATH"
+          echo "$HOME/i686/bin" >> "$GITHUB_PATH"
+          echo "$HOME/i586/bin" >> "$GITHUB_PATH"
+
+      # Builds x86 (Windows 2000+), x86 --nt4 and x64 into out/Release/ and
+      # packages each one as Release/scite_<target>_<version>/.
+      - name: Build and package for i586, i686, and x64
+        run: |
+          ./build.sh --all --package
+
+      # Zip each package (with its directory as the top level of the zip) into
+      # dist/. The artifact itself is a zip, so uploading dist/ gives a single
+      # scite_<short hash>.zip download that holds the three per-target zips.
+      - name: Zip packages
+        id: zip
+        run: |
+          mkdir dist
+          cd Release
+          count=0
+          for dir in scite_*/; do
+            zip -q -r -9 "../dist/${dir%/}.zip" "$dir"
+            count=$((count + 1))
+          done
+          [ "$count" -eq 3 ] || { echo "Expected 3 packages, found $count" >&2; exit 1; }
+          ls -l ../dist
+          echo "hash=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      # compression-level 0: the contents are already compressed zips.
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: scite_${{ steps.zip.outputs.hash }}
+          path: dist/*.zip
+          compression-level: 0
+          if-no-files-found: error
+
+      # The script only shows the end of the log when a build fails, so keep
+      # the whole log in that case. Successful runs have the one artifact above.
+      - name: Upload build log
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: out/build.log
+          if-no-files-found: ignore
