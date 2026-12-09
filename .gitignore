@@ -1,0 +1,42 @@
+# OS Stuff
+.DS_Store
+.eslintcache
+.directory
+Thumbs.db
+__pycache__/
+
+# MSVS Stuff
+*.vcxproj.user
+*.tlog
+*.vs/
+.vs/
+/.idea/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Built Files
+*.lib
+*.dll
+*.exe
+*.exp
+*.obj
+*.o
+*.lo
+*.so
+*.a
+*.d
+# D language lexer test sources are not dependency files
+!/lexilla/test/examples/d/*.d
+*.res
+*.pdb
+*.stamp
+*.ilk
+/Debug/
+/Release/
+/build.log
+/build.log.old
+# Copied from scite/src/ by the build; the tracked originals live there
+/scite/bin/*.properties
