@@ -50,6 +50,94 @@ void ComboBoxAppend(HWND hWnd, const GUI::gui_string &gs) noexcept {
 
 namespace {
 
+// Visual styles arrived with Windows XP, so uxtheme.dll can not be linked
+// directly by builds that also have to start on Windows 2000 or NT 4.
+// These find the real functions at run time and call them when present.
+// When uxtheme.dll is absent no theme can be opened, which is the same as
+// running with visual styles turned off.
+namespace Themes {
+
+struct Functions {
+	using OpenThemeDataSig = HTHEME(WINAPI *)(HWND, LPCWSTR);
+	using CloseThemeDataSig = HRESULT(WINAPI *)(HTHEME);
+	using DrawThemeBackgroundSig = HRESULT(WINAPI *)(HTHEME, HDC, int, int, LPCRECT, LPCRECT);
+	using DrawThemeParentBackgroundSig = HRESULT(WINAPI *)(HWND, HDC, const RECT *);
+	using GetThemePartSizeSig = HRESULT(WINAPI *)(HTHEME, HDC, int, int, LPCRECT, THEMESIZE, SIZE *);
+	using GetThemeBackgroundContentRectSig = HRESULT(WINAPI *)(HTHEME, HDC, int, int, LPCRECT, LPRECT);
+
+	OpenThemeDataSig fnOpenThemeData {};
+	CloseThemeDataSig fnCloseThemeData {};
+	DrawThemeBackgroundSig fnDrawThemeBackground {};
+	DrawThemeParentBackgroundSig fnDrawThemeParentBackground {};
+	GetThemePartSizeSig fnGetThemePartSize {};
+	GetThemeBackgroundContentRectSig fnGetThemeBackgroundContentRect {};
+
+	Functions() noexcept {
+		// Load by full path from the system directory so that a uxtheme.dll
+		// planted in the current directory is never picked up on systems
+		// that do not have their own.
+		wchar_t path[MAX_PATH + 16] {};
+		const UINT len = ::GetSystemDirectoryW(path, MAX_PATH);
+		if ((len == 0) || (len >= MAX_PATH)) {
+			return;
+		}
+		wcscat(path, L"\\uxtheme.dll");
+		const HMODULE hUxTheme = ::LoadLibraryW(path);
+		if (!hUxTheme) {
+			return;
+		}
+		fnOpenThemeData = DLLFunction<OpenThemeDataSig>(hUxTheme, "OpenThemeData");
+		fnCloseThemeData = DLLFunction<CloseThemeDataSig>(hUxTheme, "CloseThemeData");
+		fnDrawThemeBackground = DLLFunction<DrawThemeBackgroundSig>(hUxTheme, "DrawThemeBackground");
+		fnDrawThemeParentBackground = DLLFunction<DrawThemeParentBackgroundSig>(hUxTheme, "DrawThemeParentBackground");
+		fnGetThemePartSize = DLLFunction<GetThemePartSizeSig>(hUxTheme, "GetThemePartSize");
+		fnGetThemeBackgroundContentRect = DLLFunction<GetThemeBackgroundContentRectSig>(hUxTheme, "GetThemeBackgroundContentRect");
+		if (!fnOpenThemeData || !fnCloseThemeData || !fnDrawThemeBackground ||
+			!fnDrawThemeParentBackground || !fnGetThemePartSize || !fnGetThemeBackgroundContentRect) {
+			// All or nothing: never hand out a theme that can not be fully used
+			fnOpenThemeData = nullptr;
+		}
+	}
+};
+
+const Functions &Get() noexcept {
+	static const Functions functions;
+	return functions;
+}
+
+HTHEME OpenThemeData(HWND hwnd, LPCWSTR classList) noexcept {
+	const Functions &f = Get();
+	return f.fnOpenThemeData ? f.fnOpenThemeData(hwnd, classList) : HTHEME{};
+}
+
+HRESULT CloseThemeData(HTHEME hTheme) noexcept {
+	const Functions &f = Get();
+	return f.fnCloseThemeData ? f.fnCloseThemeData(hTheme) : E_NOTIMPL;
+}
+
+HRESULT DrawThemeBackground(HTHEME hTheme, HDC hdc, int part, int state, LPCRECT rc, LPCRECT rcClip) noexcept {
+	const Functions &f = Get();
+	return f.fnDrawThemeBackground ? f.fnDrawThemeBackground(hTheme, hdc, part, state, rc, rcClip) : E_NOTIMPL;
+}
+
+HRESULT DrawThemeParentBackground(HWND hwnd, HDC hdc, const RECT *rc) noexcept {
+	const Functions &f = Get();
+	return f.fnDrawThemeParentBackground ? f.fnDrawThemeParentBackground(hwnd, hdc, rc) : E_NOTIMPL;
+}
+
+HRESULT GetThemePartSize(HTHEME hTheme, HDC hdc, int part, int state, LPCRECT rc, THEMESIZE eSize, SIZE *psz) noexcept {
+	const Functions &f = Get();
+	return f.fnGetThemePartSize ? f.fnGetThemePartSize(hTheme, hdc, part, state, rc, eSize, psz) : E_NOTIMPL;
+}
+
+HRESULT GetThemeBackgroundContentRect(HTHEME hTheme, HDC hdc, int part, int state, LPCRECT rcBounding, LPRECT rcContent) noexcept {
+	const Functions &f = Get();
+	return f.fnGetThemeBackgroundContentRect ?
+		f.fnGetThemeBackgroundContentRect(hTheme, hdc, part, state, rcBounding, rcContent) : E_NOTIMPL;
+}
+
+}
+
 HINSTANCE ApplicationInstance() noexcept {
 	return ::GetModuleHandle(nullptr);
 }
@@ -431,7 +519,7 @@ void Strip::Destruction() noexcept {
 	fontText = {};
 #ifndef DISABLE_THEMES
 	if (hTheme)
-		::CloseThemeData(hTheme);
+		Themes::CloseThemeData(hTheme);
 #endif
 	hTheme = {};
 }
@@ -507,7 +595,7 @@ void Strip::Paint(HDC hDC) const noexcept {
 			} else if (closeState == StripCloseState::clickedOver) {
 				closeAppearence = CBS_PUSHED;
 			}
-			::DrawThemeBackground(hTheme, hDC, WP_SMALLCLOSEBUTTON, closeAppearence,
+			Themes::DrawThemeBackground(hTheme, hDC, WP_SMALLCLOSEBUTTON, closeAppearence,
 					      &rcClose, nullptr);
 #endif
 		} else {
@@ -601,14 +689,14 @@ void Strip::TrackMouse(GUI::Point pt) noexcept {
 void Strip::SetTheme() noexcept {
 #ifndef DISABLE_THEMES
 	if (hTheme)
-		::CloseThemeData(hTheme);
+		Themes::CloseThemeData(hTheme);
 	scale = USER_DEFAULT_SCREEN_DPI;
-	hTheme = ::OpenThemeData(Hwnd(), L"Window");
+	hTheme = Themes::OpenThemeData(Hwnd(), L"Window");
 	if (hTheme) {
 		GdiDC dc(Hwnd());
 		scale = ::GetDeviceCaps(dc.get(), LOGPIXELSX);
 		space = scale * 2 / USER_DEFAULT_SCREEN_DPI;
-		const HRESULT hr = ::GetThemePartSize(hTheme, {}, WP_SMALLCLOSEBUTTON, CBS_NORMAL,
+		const HRESULT hr = Themes::GetThemePartSize(hTheme, {}, WP_SMALLCLOSEBUTTON, CBS_NORMAL,
 						      nullptr, TS_TRUE, &closeSize);
 		if (!SUCCEEDED(hr)) {
 			closeSize = sizeBox;
@@ -632,11 +720,11 @@ LRESULT Strip::CustomDraw(NMHDR *pnmh) noexcept {
 #ifndef DISABLE_THEMES
 	LPNMCUSTOMDRAW pcd = reinterpret_cast<LPNMCUSTOMDRAW>(pnmh);
 	if (pcd->dwDrawStage == CDDS_PREERASE) {
-		::DrawThemeParentBackground(pnmh->hwndFrom, pcd->hdc, &pcd->rc);
+		Themes::DrawThemeParentBackground(pnmh->hwndFrom, pcd->hdc, &pcd->rc);
 	}
 
 	if ((pcd->dwDrawStage == CDDS_PREERASE) || (pcd->dwDrawStage == CDDS_PREPAINT)) {
-		HTHEME hThemeButton = ::OpenThemeData(pnmh->hwndFrom, L"Toolbar");
+		HTHEME hThemeButton = Themes::OpenThemeData(pnmh->hwndFrom, L"Toolbar");
 		if (!hThemeButton) {
 			return CDRF_DODEFAULT;
 		}
@@ -650,12 +738,12 @@ LRESULT Strip::CustomDraw(NMHDR *pnmh) noexcept {
 		HBRUSH hbrFace = CreateSolidBrush(::GetSysColor(COLOR_3DFACE));
 		::FillRect(pcd->hdc, &pcd->rc, hbrFace);
 		::DeleteObject(hbrFace);
-		::DrawThemeBackground(hThemeButton, pcd->hdc, TP_BUTTON, buttonAppearence,
+		Themes::DrawThemeBackground(hThemeButton, pcd->hdc, TP_BUTTON, buttonAppearence,
 				      &pcd->rc, nullptr);
 
 		RECT rcButton = pcd->rc;
 		rcButton.bottom--;
-		const HRESULT hr = ::GetThemeBackgroundContentRect(hThemeButton, pcd->hdc, TP_BUTTON,
+		const HRESULT hr = Themes::GetThemeBackgroundContentRect(hThemeButton, pcd->hdc, TP_BUTTON,
 				   buttonAppearence, &pcd->rc, &rcButton);
 		if (!SUCCEEDED(hr)) {
 			return CDRF_DODEFAULT;
@@ -677,9 +765,16 @@ LRESULT Strip::CustomDraw(NMHDR *pnmh) noexcept {
 
 		GdiDC dcBM;
 		HBITMAP hbmOriginal = SelectBitmap(dcBM.get(), hBitmap);
-		::GdiTransparentBlt(pcd->hdc, xOffset, yOffset,
-				 rbmi.bmiHeader.biWidth, rbmi.bmiHeader.biHeight,
-				 dcBM.get(), 0, 0, rbmi.bmiHeader.biWidth, rbmi.bmiHeader.biHeight, colourTransparent);
+		// GdiTransparentBlt is not available before Windows 2000 so find it at run time.
+		// This is only reached with a theme open, which needs Windows XP, so it is always found.
+		using TransparentBltSig = BOOL(WINAPI *)(HDC, int, int, int, int, HDC, int, int, int, int, UINT);
+		static const TransparentBltSig fnTransparentBlt =
+			DLLFunction<TransparentBltSig>(L"gdi32.dll", "GdiTransparentBlt");
+		if (fnTransparentBlt) {
+			fnTransparentBlt(pcd->hdc, xOffset, yOffset,
+					 rbmi.bmiHeader.biWidth, rbmi.bmiHeader.biHeight,
+					 dcBM.get(), 0, 0, rbmi.bmiHeader.biWidth, rbmi.bmiHeader.biHeight, colourTransparent);
+		}
 		SelectBitmap(dcBM.get(), hbmOriginal);
 
 		if (pcd->uItemState & CDIS_FOCUS) {
@@ -690,7 +785,7 @@ LRESULT Strip::CustomDraw(NMHDR *pnmh) noexcept {
 			rcButton.bottom -= 3;
 			::DrawFocusRect(pcd->hdc, &rcButton);
 		}
-		::CloseThemeData(hThemeButton);
+		Themes::CloseThemeData(hThemeButton);
 		return CDRF_SKIPDEFAULT;
 	}
 #endif

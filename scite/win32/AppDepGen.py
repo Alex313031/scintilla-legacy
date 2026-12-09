@@ -27,7 +27,10 @@ def Generate():
 	# Add Sc1 as the same as SciTEWin
 	deps = Dependencies.InsertSynonym(deps, "SciTEWin.o", "Sc1.o")
 
-	Dependencies.UpdateDependencies("../win32/deps.mak", deps, topComment)
+	# Place the objects in $(DIR_O) for g++ so they can be built outside the source directory
+	depsGCC = [["$(DIR_O)/"+obj, headers] for obj, headers in deps]
+
+	Dependencies.UpdateDependencies("../win32/deps.mak", depsGCC, topComment)
 
 	# Create the dependencies file for MSVC
 

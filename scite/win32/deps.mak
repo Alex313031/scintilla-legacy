@@ -1,5 +1,5 @@
 # Created by AppDepGen.py. To recreate, run AppDepGen.py.
-DirectorExtension.o: \
+$(DIR_O)/DirectorExtension.o: \
 	DirectorExtension.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -22,11 +22,11 @@ DirectorExtension.o: \
 	../src/SciTEBase.h \
 	WinBasics.h \
 	DirectorExtension.h
-GUIWin.o: \
+$(DIR_O)/GUIWin.o: \
 	GUIWin.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../src/GUI.h
-SciTEWin.o: \
+$(DIR_O)/SciTEWin.o: \
 	SciTEWin.cxx \
 	SciTEWin.h \
 	../../scintilla/include/ScintillaTypes.h \
@@ -66,7 +66,7 @@ SciTEWin.o: \
 	../src/MultiplexExtension.h \
 	DirectorExtension.h \
 	../src/LuaExtension.h
-Sc1.o: \
+$(DIR_O)/Sc1.o: \
 	SciTEWin.cxx \
 	SciTEWin.h \
 	../../scintilla/include/ScintillaTypes.h \
@@ -106,7 +106,7 @@ Sc1.o: \
 	../src/MultiplexExtension.h \
 	DirectorExtension.h \
 	../src/LuaExtension.h
-SciTEWinBar.o: \
+$(DIR_O)/SciTEWinBar.o: \
 	SciTEWinBar.cxx \
 	SciTEWin.h \
 	../../scintilla/include/ScintillaTypes.h \
@@ -142,7 +142,7 @@ SciTEWinBar.o: \
 	Strips.h \
 	../src/SciTEKeys.h \
 	WinBasics.h
-SciTEWinDlg.o: \
+$(DIR_O)/SciTEWinDlg.o: \
 	SciTEWinDlg.cxx \
 	SciTEWin.h \
 	../../scintilla/include/ScintillaTypes.h \
@@ -179,7 +179,7 @@ SciTEWinDlg.o: \
 	../src/SciTEKeys.h \
 	DLLFunction.h \
 	WinBasics.h
-Strips.o: \
+$(DIR_O)/Strips.o: \
 	Strips.cxx \
 	SciTEWin.h \
 	../../scintilla/include/ScintillaTypes.h \
@@ -216,7 +216,7 @@ Strips.o: \
 	../src/SciTEKeys.h \
 	DLLFunction.h \
 	WinBasics.h
-UniqueInstance.o: \
+$(DIR_O)/UniqueInstance.o: \
 	UniqueInstance.cxx \
 	SciTEWin.h \
 	../../scintilla/include/ScintillaTypes.h \
@@ -252,16 +252,16 @@ UniqueInstance.o: \
 	Strips.h \
 	../src/SciTEKeys.h \
 	WinBasics.h
-WinBasics.o: \
+$(DIR_O)/WinBasics.o: \
 	WinBasics.cxx \
 	../src/GUI.h \
 	WinBasics.h
-Cookie.o: \
+$(DIR_O)/Cookie.o: \
 	../src/Cookie.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/Cookie.h
-Credits.o: \
+$(DIR_O)/Credits.o: \
 	../src/Credits.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -283,14 +283,14 @@ Credits.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-EditorConfig.o: \
+$(DIR_O)/EditorConfig.o: \
 	../src/EditorConfig.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/FilePath.h \
 	../src/PathMatch.h \
 	../src/EditorConfig.h
-ExportHTML.o: \
+$(DIR_O)/ExportHTML.o: \
 	../src/ExportHTML.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -312,7 +312,7 @@ ExportHTML.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-ExportPDF.o: \
+$(DIR_O)/ExportPDF.o: \
 	../src/ExportPDF.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -334,7 +334,7 @@ ExportPDF.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-ExportRTF.o: \
+$(DIR_O)/ExportRTF.o: \
 	../src/ExportRTF.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -356,7 +356,7 @@ ExportRTF.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-ExportTEX.o: \
+$(DIR_O)/ExportTEX.o: \
 	../src/ExportTEX.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -378,7 +378,7 @@ ExportTEX.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-ExportXML.o: \
+$(DIR_O)/ExportXML.o: \
 	../src/ExportXML.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -400,12 +400,12 @@ ExportXML.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-FilePath.o: \
+$(DIR_O)/FilePath.o: \
 	../src/FilePath.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/FilePath.h
-FileWorker.o: \
+$(DIR_O)/FileWorker.o: \
 	../src/FileWorker.cxx \
 	../../scintilla/include/ILoader.h \
 	../../scintilla/include/Sci_Position.h \
@@ -415,12 +415,12 @@ FileWorker.o: \
 	../src/Worker.h \
 	../src/Utf8_16.h \
 	../src/FileWorker.h
-IFaceTable.o: \
+$(DIR_O)/IFaceTable.o: \
 	../src/IFaceTable.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/IFaceTable.h
-JobQueue.o: \
+$(DIR_O)/JobQueue.o: \
 	../src/JobQueue.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
@@ -428,7 +428,7 @@ JobQueue.o: \
 	../src/PropSetFile.h \
 	../src/SciTE.h \
 	../src/JobQueue.h
-LuaExtension.o: \
+$(DIR_O)/LuaExtension.o: \
 	../src/LuaExtension.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaMessages.h \
@@ -446,26 +446,26 @@ LuaExtension.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lualib.h \
 	../lua/src/lauxlib.h
-MatchMarker.o: \
+$(DIR_O)/MatchMarker.o: \
 	../src/MatchMarker.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
 	../src/GUI.h \
 	../src/MatchMarker.h
-MultiplexExtension.o: \
+$(DIR_O)/MultiplexExtension.o: \
 	../src/MultiplexExtension.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaMessages.h \
 	../../scintilla/include/ScintillaCall.h \
 	../src/MultiplexExtension.h \
 	../src/Extender.h
-PathMatch.o: \
+$(DIR_O)/PathMatch.o: \
 	../src/PathMatch.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/FilePath.h \
 	../src/PathMatch.h
-PropSetFile.o: \
+$(DIR_O)/PropSetFile.o: \
 	../src/PropSetFile.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
@@ -473,7 +473,7 @@ PropSetFile.o: \
 	../src/PathMatch.h \
 	../src/PropSetFile.h \
 	../src/EditorConfig.h
-ScintillaWindow.o: \
+$(DIR_O)/ScintillaWindow.o: \
 	../src/ScintillaWindow.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaMessages.h \
@@ -482,7 +482,7 @@ ScintillaWindow.o: \
 	../../scintilla/include/Sci_Position.h \
 	../src/GUI.h \
 	../src/ScintillaWindow.h
-SciTEBase.o: \
+$(DIR_O)/SciTEBase.o: \
 	../src/SciTEBase.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaMessages.h \
@@ -510,7 +510,7 @@ SciTEBase.o: \
 	../src/EditorConfig.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-SciTEBuffers.o: \
+$(DIR_O)/SciTEBuffers.o: \
 	../src/SciTEBuffers.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -535,7 +535,7 @@ SciTEBuffers.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-SciTEIO.o: \
+$(DIR_O)/SciTEIO.o: \
 	../src/SciTEIO.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -559,7 +559,7 @@ SciTEIO.o: \
 	../src/MatchMarker.h \
 	../src/Searcher.h \
 	../src/SciTEBase.h
-SciTEProps.o: \
+$(DIR_O)/SciTEProps.o: \
 	../src/SciTEProps.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaMessages.h \
@@ -588,23 +588,23 @@ SciTEProps.o: \
 	../src/Searcher.h \
 	../src/SciTEBase.h \
 	../src/IFaceTable.h
-StringHelpers.o: \
+$(DIR_O)/StringHelpers.o: \
 	../src/StringHelpers.cxx \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/UnicodeConstants.h
-StringList.o: \
+$(DIR_O)/StringList.o: \
 	../src/StringList.cxx \
 	../src/GUI.h \
 	../src/StringList.h \
 	../src/StringHelpers.h
-StyleDefinition.o: \
+$(DIR_O)/StyleDefinition.o: \
 	../src/StyleDefinition.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/StyleDefinition.h
-StyleWriter.o: \
+$(DIR_O)/StyleWriter.o: \
 	../src/StyleWriter.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaCall.h \
@@ -612,11 +612,11 @@ StyleWriter.o: \
 	../src/GUI.h \
 	../src/StringHelpers.h \
 	../src/StyleWriter.h
-Utf8_16.o: \
+$(DIR_O)/Utf8_16.o: \
 	../src/Utf8_16.cxx \
 	../src/Cookie.h \
 	../src/Utf8_16.h
-lapi.o: \
+$(DIR_O)/lapi.o: \
 	../lua/src/lapi.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -637,14 +637,14 @@ lapi.o: \
 	../lua/src/ltable.h \
 	../lua/src/lundump.h \
 	../lua/src/lvm.h
-lauxlib.o: \
+$(DIR_O)/lauxlib.o: \
 	../lua/src/lauxlib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
 	../lua/src/luaconf.h \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h
-lbaselib.o: \
+$(DIR_O)/lbaselib.o: \
 	../lua/src/lbaselib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -652,7 +652,7 @@ lbaselib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-lbitlib.o: \
+$(DIR_O)/lbitlib.o: \
 	../lua/src/lbitlib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -660,7 +660,7 @@ lbitlib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-lcode.o: \
+$(DIR_O)/lcode.o: \
 	../lua/src/lcode.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -682,7 +682,7 @@ lcode.o: \
 	../lua/src/lstring.h \
 	../lua/src/ltable.h \
 	../lua/src/lvm.h
-lcorolib.o: \
+$(DIR_O)/lcorolib.o: \
 	../lua/src/lcorolib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -690,7 +690,7 @@ lcorolib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-lctype.o: \
+$(DIR_O)/lctype.o: \
 	../lua/src/lctype.c \
 	../lua/src/lprefix.h \
 	../lua/src/lctype.h \
@@ -698,7 +698,7 @@ lctype.o: \
 	../lua/src/luaconf.h \
 	../src/scite_lua_win.h \
 	../lua/src/llimits.h
-ldblib.o: \
+$(DIR_O)/ldblib.o: \
 	../lua/src/ldblib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -706,7 +706,7 @@ ldblib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-ldebug.o: \
+$(DIR_O)/ldebug.o: \
 	../lua/src/ldebug.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -730,7 +730,7 @@ ldebug.o: \
 	../lua/src/lgc.h \
 	../lua/src/ltable.h \
 	../lua/src/lvm.h
-ldo.o: \
+$(DIR_O)/ldo.o: \
 	../lua/src/ldo.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -753,7 +753,7 @@ ldo.o: \
 	../lua/src/ltable.h \
 	../lua/src/lundump.h \
 	../lua/src/lvm.h
-ldump.o: \
+$(DIR_O)/ldump.o: \
 	../lua/src/ldump.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -766,7 +766,7 @@ ldump.o: \
 	../lua/src/lzio.h \
 	../lua/src/lmem.h \
 	../lua/src/lundump.h
-lfunc.o: \
+$(DIR_O)/lfunc.o: \
 	../lua/src/lfunc.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -780,7 +780,7 @@ lfunc.o: \
 	../lua/src/ltm.h \
 	../lua/src/lzio.h \
 	../lua/src/lmem.h
-lgc.o: \
+$(DIR_O)/lgc.o: \
 	../lua/src/lgc.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -798,7 +798,7 @@ lgc.o: \
 	../lua/src/lgc.h \
 	../lua/src/lstring.h \
 	../lua/src/ltable.h
-linit.o: \
+$(DIR_O)/linit.o: \
 	../lua/src/linit.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -806,7 +806,7 @@ linit.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lualib.h \
 	../lua/src/lauxlib.h
-liolib.o: \
+$(DIR_O)/liolib.o: \
 	../lua/src/liolib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -814,7 +814,7 @@ liolib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-llex.o: \
+$(DIR_O)/llex.o: \
 	../lua/src/llex.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -834,7 +834,7 @@ llex.o: \
 	../lua/src/lparser.h \
 	../lua/src/lstring.h \
 	../lua/src/ltable.h
-lmathlib.o: \
+$(DIR_O)/lmathlib.o: \
 	../lua/src/lmathlib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -842,7 +842,7 @@ lmathlib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-lmem.o: \
+$(DIR_O)/lmem.o: \
 	../lua/src/lmem.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -857,7 +857,7 @@ lmem.o: \
 	../lua/src/lmem.h \
 	../lua/src/ldo.h \
 	../lua/src/lgc.h
-loadlib.o: \
+$(DIR_O)/loadlib.o: \
 	../lua/src/loadlib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -865,7 +865,7 @@ loadlib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-lobject.o: \
+$(DIR_O)/lobject.o: \
 	../lua/src/lobject.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -883,7 +883,7 @@ lobject.o: \
 	../lua/src/lstring.h \
 	../lua/src/lgc.h \
 	../lua/src/lvm.h
-lopcodes.o: \
+$(DIR_O)/lopcodes.o: \
 	../lua/src/lopcodes.c \
 	../lua/src/lprefix.h \
 	../lua/src/lopcodes.h \
@@ -891,7 +891,7 @@ lopcodes.o: \
 	../lua/src/lua.h \
 	../lua/src/luaconf.h \
 	../src/scite_lua_win.h
-loslib.o: \
+$(DIR_O)/loslib.o: \
 	../lua/src/loslib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -899,7 +899,7 @@ loslib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-lparser.o: \
+$(DIR_O)/lparser.o: \
 	../lua/src/lparser.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -921,7 +921,7 @@ lparser.o: \
 	../lua/src/lstring.h \
 	../lua/src/lgc.h \
 	../lua/src/ltable.h
-lstate.o: \
+$(DIR_O)/lstate.o: \
 	../lua/src/lstate.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -941,7 +941,7 @@ lstate.o: \
 	../lua/src/llex.h \
 	../lua/src/lstring.h \
 	../lua/src/ltable.h
-lstring.o: \
+$(DIR_O)/lstring.o: \
 	../lua/src/lstring.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -957,7 +957,7 @@ lstring.o: \
 	../lua/src/ldo.h \
 	../lua/src/lstring.h \
 	../lua/src/lgc.h
-lstrlib.o: \
+$(DIR_O)/lstrlib.o: \
 	../lua/src/lstrlib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -965,7 +965,7 @@ lstrlib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-ltable.o: \
+$(DIR_O)/ltable.o: \
 	../lua/src/ltable.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -983,7 +983,7 @@ ltable.o: \
 	../lua/src/lstring.h \
 	../lua/src/ltable.h \
 	../lua/src/lvm.h
-ltablib.o: \
+$(DIR_O)/ltablib.o: \
 	../lua/src/ltablib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -991,7 +991,7 @@ ltablib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-ltm.o: \
+$(DIR_O)/ltm.o: \
 	../lua/src/ltm.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -1009,7 +1009,7 @@ ltm.o: \
 	../lua/src/lgc.h \
 	../lua/src/ltable.h \
 	../lua/src/lvm.h
-lundump.o: \
+$(DIR_O)/lundump.o: \
 	../lua/src/lundump.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -1027,7 +1027,7 @@ lundump.o: \
 	../lua/src/lstring.h \
 	../lua/src/lgc.h \
 	../lua/src/lundump.h
-lutf8lib.o: \
+$(DIR_O)/lutf8lib.o: \
 	../lua/src/lutf8lib.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -1035,7 +1035,7 @@ lutf8lib.o: \
 	../src/scite_lua_win.h \
 	../lua/src/lauxlib.h \
 	../lua/src/lualib.h
-lvm.o: \
+$(DIR_O)/lvm.o: \
 	../lua/src/lvm.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -1055,7 +1055,7 @@ lvm.o: \
 	../lua/src/lstring.h \
 	../lua/src/ltable.h \
 	../lua/src/lvm.h
-lzio.o: \
+$(DIR_O)/lzio.o: \
 	../lua/src/lzio.c \
 	../lua/src/lprefix.h \
 	../lua/src/lua.h \
@@ -1067,13 +1067,13 @@ lzio.o: \
 	../lua/src/lobject.h \
 	../lua/src/ltm.h \
 	../lua/src/lzio.h
-LexillaAccess.o: \
+$(DIR_O)/LexillaAccess.o: \
 	../../lexilla/access/LexillaAccess.cxx \
 	../../scintilla/include/ILexer.h \
 	../../scintilla/include/Sci_Position.h \
 	../../lexilla/include/Lexilla.h \
 	../../lexilla/access/LexillaAccess.h
-ScintillaCall.o: \
+$(DIR_O)/ScintillaCall.o: \
 	../../scintilla/call/ScintillaCall.cxx \
 	../../scintilla/include/ScintillaTypes.h \
 	../../scintilla/include/ScintillaMessages.h \

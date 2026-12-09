@@ -19,7 +19,7 @@ yell() { echo -e "$0: $*" >&2; }
 die()  { yell "${RED}$* ${c0}"; exit 1; }
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="2.4.1"
+SCRIPTVER="2.4.2"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
@@ -27,13 +27,13 @@ export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 # where the script was invoked from.
 cd "$HERE" || die "Failed to cd into $HERE"
 
-LOG_FILE="${HERE}/build.log"
+LOG_FILE="${HERE}/out/build.log"
 
 # Toolchain prefix and target settings, passed to the makefiles. These are the
-# makefiles' own defaults (Windows 2000, SSE); --nt4 changes them.
+# makefiles' own defaults (x86, Windows 2000, SSE); x64 and --nt4 change them.
 CROSS="i686-w64-mingw32"
-TARGET_NAME="Windows 2000+, SSE"
-TARGET_SUFFIX=""
+TARGET_NAME="Windows 2000+ x86, SSE"
+TARGET_TAG="win32"
 TARGET_ARGS=()
 
 LEXILLA_DIR="${HERE}/lexilla/src"
@@ -46,6 +46,7 @@ WANT_DEBUG=0
 WANT_CLEAN=0
 WANT_INCREMENTAL=0
 WANT_PACKAGE=0
+WANT_ARCH=""
 WANT_NT4=0
 VERBOSE=0
 
@@ -55,32 +56,46 @@ TOTAL_STEPS=0
 show_help() {
   cat <<EOF
 Usage:
-  $SCRIPTNAME [options]
+  $SCRIPTNAME <x86 | x64> [options]
+  $SCRIPTNAME --clean
 
 A script to cross compile Lexilla, Scintilla, and SciTE on Linux for legacy
-32 bit Windows using MinGW. The default target is Windows 2000+ on a CPU
-with SSE (Pentium III), built with the i686 toolchain.
+Windows using MinGW. The architecture must come first; there is no default.
+
+Architectures:
+  x86                32 bit, Windows 2000+ on a CPU with SSE (Pentium III),
+                     using the i686 toolchain. Package name scite_win32
+  x64                64 bit, Windows XP x64 / Server 2003+, always SSE2,
+                     using the x86_64 toolchain. Package name scite_win64
 
 Options:
   -h, --help         Show this help
   --version          Show script version
-  -c, --clean        Remove build artifacts and exit
-  -i, --incremental  Don't clean before building (the default is a full
-                     rebuild). Don't mix with a change of --debug
-                     or --nt4
+  -c, --clean        Remove out/, Release/ and Debug/ and exit
+  -i, --incremental  Only rebuild what changed (the default is a full
+                     rebuild of the selected target). Each target has its
+                     own build directory, so this is safe after building
+                     another one
   -d, --debug        Make a debug build (unoptimized, with symbols)
-  --nt4              Experimental: target Windows NT 4 on a Pentium MMX
-                     (x87 floating point, no SSE) using the i586 toolchain.
-                     Packages into Release_NT4/ or Debug_NT4/
+  --nt4              x86 only, experimental: Windows NT 4+ on a Pentium MMX
+                     (x87 floating point, no SSE), using the i586 toolchain.
+                     Package name scite_nt4
   -p, --package      After building, package a complete, runnable SciTE
                      (binaries, properties, docs and licenses) into
-                     Release/, or Debug/ with --debug. That directory is
-                     wiped and refilled each time
+                     Release/<package name>_<SciTE version>/, for example
+                     Release/scite_win32_5.7.0/, or under Debug/ with
+                     --debug. That one directory is wiped and refilled
+                     each time
   -j, --jobs N       Number of parallel make jobs (default: $JOB_COUNT)
   -v, --verbose      Log build output to the console as well as build.log
 
-Build output is logged to build.log; the previous log is kept as
-build.log.old. Binaries end up in scite/bin/, scintilla/bin/ and lexilla/bin/.
+Build output is logged to out/build.log; the previous log is kept as
+out/build.log.old.
+
+Nothing is built inside the source directories. Each target and build type
+has its own directory, out/<Release|Debug>/<win32|nt4|win64>/, with the
+runnable result in its bin/ and the objects and libraries beside it in
+lexilla/, scintilla/ and scite/.
 
 EOF
 
@@ -130,10 +145,21 @@ execute() {
 
 # Keep the previous build log around as build.log.old and start a fresh one.
 start_log() {
+  mkdir -p "${HERE}/out"
   if [ -f "$LOG_FILE" ]; then
     mv -f "$LOG_FILE" "$LOG_FILE.old"
   fi
   printf '%s %s, started %s\n' "$SCRIPTNAME" "$SCRIPTVER" "$(date '+%Y-%m-%d %H:%M:%S')" > "$LOG_FILE"
+}
+
+# Switch the target settings to 64 bit. Windows XP x64 and Server 2003 are the
+# oldest 64 bit versions, and SSE2 is part of the x86-64 baseline.
+select_x64() {
+  CROSS="x86_64-w64-mingw32"
+  TARGET_NAME="Windows XP x64 / Server 2003+"
+  TARGET_TAG="win64"
+  TARGET_ARGS=( "MINGW_PREFIX=${CROSS}" "WIN_TARGET=0x0502"
+                "ARCH_FLAGS=-mfpmath=sse -msse2" )
 }
 
 # Switch the target settings to Windows NT 4 / Pentium MMX. The i586 toolchain
@@ -141,8 +167,8 @@ start_log() {
 # the i686 toolchain.
 select_nt4() {
   CROSS="i586-w64-mingw32"
-  TARGET_NAME="Windows NT 4+, Pentium MMX"
-  TARGET_SUFFIX="_NT4"
+  TARGET_NAME="Windows NT 4+ x86, Pentium MMX"
+  TARGET_TAG="nt4"
   TARGET_ARGS=( "MINGW_PREFIX=${CROSS}" "WIN_TARGET=0x0400"
                 "ARCH_FLAGS=-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2" )
   if ! command -v "${CROSS}-gcc" >/dev/null; then
@@ -176,9 +202,19 @@ run_make() {
   make -C "$dir" windir=1 "${TARGET_ARGS[@]}" "$@"
 }
 
-# For --package: copy a complete, runnable SciTE into Release/ (or Debug/ for
-# --debug), mirroring what upstream's scite/zipwscite.bat ships: binaries, properties,
-# licenses, and the docs that the Help menu opens.
+# The SciTE version as x.y.z, from scite/version.txt which holds it as digits
+# with no separators ("570" is 5.7.0).
+scite_version() {
+  local digits
+  digits=$(tr -cd '0-9' < "${HERE}/scite/version.txt")
+  [ "${#digits}" -ge 3 ] || die "Cannot read the SciTE version from scite/version.txt"
+  printf '%s.%s.%s' "${digits:0:1}" "${digits:1:1}" "${digits:2}"
+}
+
+# For --package: copy a complete, runnable SciTE into its own directory under
+# Release/ (or Debug/ for --debug), mirroring what upstream's
+# scite/zipwscite.bat ships: binaries, properties, licenses, and the docs that
+# the Help menu opens.
 package_out() {
   local outdir="$1"
   local cpflags="-f"
@@ -188,8 +224,8 @@ package_out() {
   # Start from an empty directory so stale files from older builds can't linger.
   rm -rf "$outdir"
   mkdir -p "$outdir"
-  cp $cpflags "${HERE}"/scite/bin/*.exe "${HERE}"/scite/bin/*.dll \
-              "${HERE}"/scite/bin/*.properties \
+  cp $cpflags "${BUILD_DIR}"/bin/*.exe "${BUILD_DIR}"/bin/*.dll \
+              "${BUILD_DIR}"/bin/*.properties \
               "${HERE}"/scite/License.txt \
               "${HERE}"/scite/doc/*.html "${HERE}"/scite/doc/*.png \
               "${HERE}"/scite/doc/*.jpg "${HERE}"/scite/doc/*.1 \
@@ -197,55 +233,68 @@ package_out() {
   cp $cpflags "${HERE}/scite/lua/COPYRIGHT" "$outdir/luaCOPYRIGHT"
 }
 
-clean_out() {
+# Everything is built outside the source tree, in a directory per target and
+# build type: out/<Release|Debug>/<win32|nt4|win64>/ holding lexilla/,
+# scintilla/ and scite/ (objects and libraries) and bin/ (the runnable result).
+# The path is given to make relative to the three makefile directories, which
+# are all two levels below the top.
+set_build_dir() {
+  BUILD_TYPE="Release"
+  if [ "$WANT_DEBUG" == "1" ]; then
+    BUILD_TYPE="Debug"
+  fi
+  BUILD_SUBDIR="out/${BUILD_TYPE}/${TARGET_TAG}"
+  BUILD_DIR="${HERE}/${BUILD_SUBDIR}"
+  local rel="../../${BUILD_SUBDIR}"
+  LEXILLA_ARGS=( "DIR_O=${rel}/lexilla" "DIR_BIN=${rel}/lexilla" )
+  SCINTILLA_ARGS=( "DIR_O=${rel}/scintilla" "DIR_BIN=${rel}/scintilla" )
+  SCITE_ARGS=( "DIR_O=${rel}/scite" "DIR_BIN=${rel}/bin"
+               "LEXILLA_BIN=${rel}/lexilla" "SCINTILLA_BIN=${rel}/scintilla" )
+}
+
+# For --clean: remove every target's build directory and package, and also
+# anything left in the source tree by running make there by hand.
+clean_all() {
+  # The log being written lives in out/, so that directory itself goes last.
+  execute "Removing out/, Release/ and Debug/" "Failed to remove build directories" \
+      rm -rf "${HERE}/out/Release" "${HERE}/out/Debug" "${HERE}/Release" "${HERE}/Debug"
   local dir
   for dir in "$LEXILLA_DIR" "$SCINTILLA_DIR" "$SCITE_DIR"; do
     execute "Cleaning ${dir#"$HERE"/}" "Failed to clean ${dir#"$HERE"/}" \
         run_make "$dir" clean
   done
-  # The makefiles' clean rules leave these copies behind. The .properties
-  # files in scite/bin/ are kept, as they may have been edited in place.
   execute "" "Failed to remove built binaries" \
       rm -f "${HERE}"/scite/bin/*.exe "${HERE}"/scite/bin/*.dll \
             "${HERE}"/scintilla/bin/*.dll "${HERE}"/lexilla/bin/*.dll
 }
 
-# Only for --clean: a build must not remove the package of the other target.
-clean_packages() {
-  execute "" "Failed to remove package directories" \
-      rm -rf "${HERE}/Release" "${HERE}/Debug" \
-             "${HERE}/Release_NT4" "${HERE}/Debug_NT4"
-}
-
 build_all() {
   local make_args=( -j"$JOB_COUNT" )
-  local build_type="Release"
-  local outdir="${HERE}/Release${TARGET_SUFFIX}"
+  local outdir
+  outdir="${HERE}/${BUILD_TYPE}/scite_${TARGET_TAG}_$(scite_version)"
   if [ "$WANT_DEBUG" == "1" ]; then
     make_args+=( DEBUG=1 )
-    build_type="Debug"
-    outdir="${HERE}/Debug${TARGET_SUFFIX}"
   fi
 
-  log "${GRE}Building Lexilla, Scintilla, and SciTE for %s using %s (%s)...${c0}\n" "$TARGET_NAME" "$CROSS" "$build_type"
+  log "${GRE}Building Lexilla, Scintilla, and SciTE for %s using %s (%s)...${c0}\n" "$TARGET_NAME" "$CROSS" "$BUILD_TYPE"
 
-  # A fresh clone has no bin/ directories, since everything in them is ignored.
-  mkdir -p "${HERE}/lexilla/bin" "${HERE}/scintilla/bin" "${HERE}/scite/bin"
-
+  # A full rebuild only removes this target's own build directory.
   if [ "$WANT_INCREMENTAL" != "1" ]; then
-    clean_out
+    execute "Removing ${BUILD_SUBDIR}/" "Failed to remove ${BUILD_SUBDIR}" rm -rf "$BUILD_DIR"
   fi
+  mkdir -p "${BUILD_DIR}/lexilla" "${BUILD_DIR}/scintilla" "${BUILD_DIR}/scite" "${BUILD_DIR}/bin"
+
   # Order matters: SciTE links against the Lexilla and Scintilla libraries.
-  execute "Building Lexilla"   "Lexilla build failed"   run_make "$LEXILLA_DIR"   "${make_args[@]}"
-  execute "Building Scintilla" "Scintilla build failed" run_make "$SCINTILLA_DIR" "${make_args[@]}"
-  execute "Building SciTE"     "SciTE build failed"     run_make "$SCITE_DIR"     "${make_args[@]}"
+  execute "Building Lexilla"   "Lexilla build failed"   run_make "$LEXILLA_DIR"   "${LEXILLA_ARGS[@]}"   "${make_args[@]}"
+  execute "Building Scintilla" "Scintilla build failed" run_make "$SCINTILLA_DIR" "${SCINTILLA_ARGS[@]}" "${make_args[@]}"
+  execute "Building SciTE"     "SciTE build failed"     run_make "$SCITE_DIR"     "${SCITE_ARGS[@]}"     "${make_args[@]}"
 
   local warnings
   warnings=$(grep -c 'warning:' "$LOG_FILE" || true)
   if [ "$WANT_PACKAGE" == "1" ]; then
     execute "Packaging to ${outdir#"$HERE"/}/" "Packaging failed" package_out "$outdir"
   else
-    outdir="${HERE}/scite/bin"
+    outdir="${BUILD_DIR}/bin"
   fi
 
   log "${GRE}Done! %s compiler warnings, log at ${CYA}%s${c0}\n" "$warnings" "$LOG_FILE"
@@ -259,6 +308,29 @@ build_all() {
     log "  %-28s %9s bytes\n" "${f#"$HERE"/}" "$(stat -c %s "$f")"
   done
 }
+
+# Report a command line mistake, show the usage, and abort.
+usage_error() {
+  yell "${RED}$*${c0}\n"
+  show_help 1
+}
+
+# The architecture comes first. Only the options that do not build anything
+# may be used without one.
+case ${1:-} in
+  x86|x64)
+      WANT_ARCH="$1"
+      shift
+      ;;
+  -h|--help|--version|-c|--clean)
+      ;;
+  "")
+      usage_error "No architecture given (x86 or x64)"
+      ;;
+  *)
+      usage_error "The first argument must be x86 or x64, not '$1'"
+      ;;
+esac
 
 while :; do
   case ${1:-} in
@@ -287,52 +359,63 @@ while :; do
         VERBOSE=1
         ;;
     -j|--jobs)
-        [ -n "${2:-}" ] || die "$1 needs a job count"
+        [ -n "${2:-}" ] || usage_error "$1 needs a job count"
         JOB_COUNT="$2"
         shift
         ;;
     -j?*)
         JOB_COUNT="${1#-j}"
         ;;
-    --)
-        shift
-        break
+    "")
+        # No arguments left. An explicitly empty argument is also an error.
+        [ "$#" -eq 0 ] && break
+        usage_error "Empty argument"
         ;;
     -?*)
-        yell "${RED}Unknown option '$1'${c0}\n"
-        show_help 1
+        usage_error "Unknown option '$1'"
         ;;
     *)
-        break
+        usage_error "Unexpected argument '$1'"
+        ;;
   esac
   shift
 done
 
-[[ "$JOB_COUNT" =~ ^[1-9][0-9]*$ ]] || die "Invalid job count '$JOB_COUNT'"
-if [ "$WANT_CLEAN" == "1" ] && [ "$WANT_INCREMENTAL" == "1" ]; then
-  die "Cannot specify both --clean and --incremental"
+[[ "$JOB_COUNT" =~ ^[1-9][0-9]*$ ]] || usage_error "Invalid job count '$JOB_COUNT'"
+if [ "$WANT_CLEAN" == "1" ]; then
+  # --clean removes the objects and packages of every architecture, so it
+  # takes no build options.
+  if [ "$WANT_INCREMENTAL$WANT_PACKAGE$WANT_DEBUG$WANT_NT4" != "0000" ]; then
+    usage_error "--clean cannot be combined with build options"
+  fi
+elif [ -z "$WANT_ARCH" ]; then
+  usage_error "No architecture given (x86 or x64)"
 fi
-if [ "$WANT_CLEAN" == "1" ] && [ "$WANT_PACKAGE" == "1" ]; then
-  die "Cannot specify both --clean and --package"
+if [ "$WANT_NT4" == "1" ] && [ "$WANT_ARCH" != "x86" ]; then
+  usage_error "--nt4 is only valid with x86"
 fi
 
-if [ "$WANT_NT4" == "1" ]; then
+if [ "$WANT_ARCH" == "x64" ]; then
+  select_x64
+elif [ "$WANT_NT4" == "1" ]; then
   select_nt4
 fi
 
+set_build_dir
 start_log
 check_toolchain
 
 if [ "$WANT_CLEAN" == "1" ]; then
-  TOTAL_STEPS=3
+  TOTAL_STEPS=4
   log "${YEL}Cleaning build artifacts...${c0}\n"
-  clean_out
-  clean_packages
-  log "${GRE}Done cleaning.${c0}\n"
+  clean_all
+  # Nothing went wrong, so the log of the clean itself is not worth keeping.
+  rm -rf "${HERE}/out"
+  printf "${GRE}Done cleaning.${c0}\n"
   exit 0
 fi
 
-TOTAL_STEPS=6
+TOTAL_STEPS=4
 if [ "$WANT_INCREMENTAL" == "1" ]; then
   TOTAL_STEPS=3
 fi

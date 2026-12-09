@@ -20,10 +20,12 @@ DIR_BIN=../bin
 WARNINGS = -Wpedantic -Wall -Wextra
 
 # Legacy Windows target, overridable on the command line.
-# Defaults: Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III.
-# For Windows NT 4 on a Pentium MMX, build_mingw.sh --nt4 passes:
-#   MINGW_PREFIX=i586-w64-mingw32 WIN_TARGET=0x0400
-#   ARCH_FLAGS="-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2"
+# Defaults: 32 bit, Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III.
+# build_mingw.sh passes other values for its other targets:
+#   x86 --nt4    MINGW_PREFIX=i586-w64-mingw32 WIN_TARGET=0x0400
+#                ARCH_FLAGS="-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2"
+#   x64          MINGW_PREFIX=x86_64-w64-mingw32 WIN_TARGET=0x0502
+#                ARCH_FLAGS="-mfpmath=sse -msse2"
 MINGW_PREFIX ?= i686-w64-mingw32
 WIN_TARGET ?= 0x0500
 WIN_IE ?= 0x501

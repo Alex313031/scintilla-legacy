@@ -204,19 +204,50 @@ using SystemParametersInfoForDpiSig = BOOL (WINAPI *)(
 
 SystemParametersInfoForDpiSig fnSystemParametersInfoForDpi;
 
-// Using GetVersionEx on Windows 10 will pretend its Windows 8
+// Using VerifyVersionInfo on Windows 10 will pretend its Windows 8
 // but that is good enough for switching UI elements to flatter.
-// VerifyVersionInfo is not used as it is not available before Windows 2000.
+// The VersionHelpers.h functions can't be used as they aren't supported by GCC.
+// VerifyVersionInfo and VerSetConditionMask are not available before Windows 2000
+// so they are found at run time. Without them the system is far older than
+// Windows 8, which GetVersionEx confirms.
 
 bool UIShouldBeFlat() noexcept {
+	using VerSetConditionMaskSig = ULONGLONG(WINAPI *)(ULONGLONG, DWORD, BYTE);
+	using VerifyVersionInfoSig = BOOL(WINAPI *)(LPOSVERSIONINFOEXW, DWORD, DWORDLONG);
+	const VerSetConditionMaskSig fnVerSetConditionMask =
+		DLLFunction<VerSetConditionMaskSig>(L"kernel32.dll", "VerSetConditionMask");
+	const VerifyVersionInfoSig fnVerifyVersionInfo =
+		DLLFunction<VerifyVersionInfoSig>(L"kernel32.dll", "VerifyVersionInfoW");
+
+	// Windows 8 is version 6.2
+	constexpr DWORD majorFlat = 6;
+	constexpr DWORD minorFlat = 2;
+
+	if (fnVerSetConditionMask && fnVerifyVersionInfo) {
+		OSVERSIONINFOEXW osvi {};
+		osvi.dwOSVersionInfoSize = sizeof(osvi);
+		osvi.dwMajorVersion = majorFlat;
+		osvi.dwMinorVersion = minorFlat;
+
+		constexpr BYTE op = VER_GREATER_EQUAL;
+		DWORDLONG dwlConditionMask = 0;
+		dwlConditionMask = fnVerSetConditionMask(dwlConditionMask, VER_MAJORVERSION, op);
+		dwlConditionMask = fnVerSetConditionMask(dwlConditionMask, VER_MINORVERSION, op);
+
+		return fnVerifyVersionInfo(
+			       &osvi,
+			       VER_MAJORVERSION | VER_MINORVERSION |
+			       VER_SERVICEPACKMAJOR | VER_SERVICEPACKMINOR,
+			       dwlConditionMask);
+	}
+
 	OSVERSIONINFOW osvi {};
 	osvi.dwOSVersionInfoSize = sizeof(osvi);
 	if (!::GetVersionExW(&osvi)) {
 		return false;
 	}
-	// Windows 8 is version 6.2
-	return (osvi.dwMajorVersion > 6) ||
-		((osvi.dwMajorVersion == 6) && (osvi.dwMinorVersion >= 2));
+	return (osvi.dwMajorVersion > majorFlat) ||
+		((osvi.dwMajorVersion == majorFlat) && (osvi.dwMinorVersion >= minorFlat));
 }
 
 constexpr int iconSizeSmall = 16;

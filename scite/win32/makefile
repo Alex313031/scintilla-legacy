@@ -10,11 +10,25 @@
 # This assignment also ends the .SUFFIXES rule so the tab indented lines below are not taken as its recipe
 WINDRES ?= windres
 
+# Where things are built, overridable on the command line so each target can
+# have its own directories outside the source tree (build_mingw.sh does this).
+# The directories must already exist.
+#   DIR_O          object files
+#   DIR_BIN        SciTE.exe, Sc1.exe, and the DLLs and properties copied beside them
+#   LEXILLA_BIN    where the Lexilla build put lexilla.dll and liblexilla.a
+#   SCINTILLA_BIN  where the Scintilla build put Scintilla.dll and libscintilla.a
+DIR_O = .
+DIR_BIN = ../bin
+LEXILLA_BIN = ../../lexilla/bin
+SCINTILLA_BIN = ../../scintilla/bin
+
 # Legacy Windows target, overridable on the command line.
-# Defaults: Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III.
-# For Windows NT 4 on a Pentium MMX, build_mingw.sh --nt4 passes:
-#   MINGW_PREFIX=i586-w64-mingw32 WIN_TARGET=0x0400
-#   ARCH_FLAGS="-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2"
+# Defaults: 32 bit, Windows 2000 API level, SSE only (no SSE2) so it runs on Pentium III.
+# build_mingw.sh passes other values for its other targets:
+#   x86 --nt4    MINGW_PREFIX=i586-w64-mingw32 WIN_TARGET=0x0400
+#                ARCH_FLAGS="-mfpmath=387 -mmmx -mno-fxsr -mno-sse -mno-sse2"
+#   x64          MINGW_PREFIX=x86_64-w64-mingw32 WIN_TARGET=0x0502
+#                ARCH_FLAGS="-mfpmath=sse -msse2"
 MINGW_PREFIX ?= i686-w64-mingw32
 WIN_TARGET ?= 0x0500
 WIN_IE ?= 0x501
@@ -61,16 +75,17 @@ else
 	COPY = cp -a
 endif
 
-# The legacy targets do not support themes, so turn them off and don't link uxtheme
-DEFINES += -DDISABLE_THEMES -DWIN_TARGET=$(WIN_TARGET) -DWINVER=$(WIN_TARGET) -D_WIN32_WINNT=$(WIN_TARGET) -D_WIN64_WINNT=0x0502 -D_WIN32_IE=$(WIN_IE)
+# uxtheme is not linked as it is missing before Windows XP. Strips.cxx finds the
+# theme functions at run time instead, so every target is themed where possible.
+DEFINES += -DWIN_TARGET=$(WIN_TARGET) -DWINVER=$(WIN_TARGET) -D_WIN32_WINNT=$(WIN_TARGET) -D_WIN64_WINNT=0x0502 -D_WIN32_IE=$(WIN_IE)
 
-PROG = ../bin/SciTE.exe
-PROGSTATIC = ../bin/Sc1.exe
+PROG = $(DIR_BIN)/SciTE.exe
+PROGSTATIC = $(DIR_BIN)/Sc1.exe
 DEFINES += -DUNICODE -D_UNICODE
 
 vpath %.h ../src ../../lexilla/include ../../lexilla/access ../../scintilla/include
 vpath %.cxx ../src ../../lexilla/access ../../scintilla/call
-vpath %.a ../../lexilla/bin ../../scintilla/bin
+vpath %.a $(LEXILLA_BIN) $(SCINTILLA_BIN)
 
 LIBS += -lgdi32 -luser32 -limm32 -lole32 -luuid -loleaut32 -lshell32 -lcomdlg32 -lcomctl32 -ladvapi32
 
@@ -111,10 +126,10 @@ CBASEFLAGS = $(LUA_DEFINES) $(WIDEFLAGS)
 
 LDFLAGS += -municode -static-libgcc -static-libstdc++
 
-%.o: %.cxx
+$(DIR_O)/%.o: %.cxx
 	$(CXX) $(DEFINES) $(INCLUDES) $(WARNINGS) $(CPPFLAGS) $(BASE_FLAGS) $(CXXFLAGS) -c $< -o $@
 
-%.o: %.c
+$(DIR_O)/%.o: %.c
 	$(CC) $(DEFINES) $(INCLUDES) $(WARNINGS) $(CPPFLAGS) $(BASE_FLAGS) $(CFLAGS) -c $< -o $@
 
 SHAREDOBJS=\
@@ -153,19 +168,19 @@ SHAREDOBJS=\
 	Utf8_16.o \
 	WinBasics.o
 
-OTHER_OBJS = $(SHAREDOBJS) $(LUA_OBJS) SciTERes.o SciTEWin.o
+OTHER_OBJS = $(addprefix $(DIR_O)/, $(SHAREDOBJS) $(LUA_OBJS) SciTERes.o SciTEWin.o)
 
-OBJS = Credits.o $(OTHER_OBJS)
+OBJS = $(DIR_O)/Credits.o $(OTHER_OBJS)
 
-DLLS=../bin/Scintilla.dll ../bin/lexilla.dll
+DLLS=$(DIR_BIN)/Scintilla.dll $(DIR_BIN)/lexilla.dll
 
 NOTBINPROPS=SciTE.properties Embedded.properties
-PROPS=$(addprefix ../bin/,$(filter-out $(NOTBINPROPS), $(notdir $(wildcard ../src/*.properties))))
+PROPS=$(addprefix $(DIR_BIN)/,$(filter-out $(NOTBINPROPS), $(notdir $(wildcard ../src/*.properties))))
 
 all:	$(PROG) $(PROGSTATIC) $(DLLS) $(PROPS) $(LUA_SCRIPTS)
 
 clean:
-	$(DEL) *.exe *.o *.obj *.dll *.res *.map *.plist
+	$(DEL) $(call normalize,$(addprefix $(DIR_O)/, *.exe *.o *.obj *.dll *.res *.map *.plist))
 
 analyze:
 	clang --analyze $(DEFINES) $(INCLUDES) $(WARNINGS) $(CPPFLAGS) $(BASE_FLAGS) $(CXXFLAGS) *.cxx ../src/*.cxx
@@ -173,26 +188,24 @@ analyze:
 depend deps.mak:
 	$(PYTHON) AppDepGen.py
 
-../bin/%.dll:	../../lexilla/bin/%.dll
+$(DIR_BIN)/%.dll:	$(LEXILLA_BIN)/%.dll
 	$(COPY) $(call normalize,$< $(@D))
 
-../bin/%.dll:	../../scintilla/bin/%.dll
+$(DIR_BIN)/%.dll:	$(SCINTILLA_BIN)/%.dll
 	$(COPY) $(call normalize,$< $(@D))
 
-../bin/%.properties:	../src/%.properties
+$(DIR_BIN)/%.properties:	../src/%.properties
 	$(COPY) $(call normalize,$< $(@D))
 
 $(PROG): $(OBJS)
 	$(CXX) $(BASE_FLAGS) $(STRIPFLAG) $(SUBSYSTEM_OPT) -o  $@ $^ $(LDFLAGS) $(LIBS) $(LDLIBS)
 
+# The two libraries are found through vpath
 OBJSSTATIC = \
-	$(SHAREDOBJS) \
-	Credits.o \
-	Sc1.o \
-	Sc1Res.o \
+	$(addprefix $(DIR_O)/, $(SHAREDOBJS) Credits.o Sc1.o Sc1Res.o) \
 	libscintilla.a \
 	liblexilla.a \
-	$(LUA_OBJS)
+	$(addprefix $(DIR_O)/, $(LUA_OBJS))
 
 $(PROGSTATIC): $(OBJSSTATIC)
 	$(CXX) $(BASE_FLAGS) $(STRIPFLAG) $(SUBSYSTEM_OPT) -static -o $@ $^ $(LDFLAGS) $(LIBS) $(LDLIBS)
@@ -200,18 +213,18 @@ $(PROGSTATIC): $(OBJSSTATIC)
 # Automatically generate dependencies for most files with "make depend"
 include deps.mak
 
-Sc1.o: SciTEWin.cxx SciTEWin.h SciTE.h PropSetFile.h \
+$(DIR_O)/Sc1.o: SciTEWin.cxx SciTEWin.h SciTE.h PropSetFile.h \
  Scintilla.h Extender.h FilePath.h SciTEBase.h FileWorker.h JobQueue.h
 	$(CXX) $(DEFINES) $(INCLUDES) $(WARNINGS) $(CPPFLAGS) $(BASE_FLAGS) $(CXXFLAGS) -D STATIC_BUILD -c $< -o $@
 
-SciTERes.o:	SciTERes.rc SciTE.h SciTE.exe.manifest
+$(DIR_O)/SciTERes.o:	SciTERes.rc SciTE.h SciTE.exe.manifest
 	$(WINDRES) $(RCINCLUDEDIRS) SciTERes.rc $@
 
 # Also depends on ../src/Embedded.properties but may not want to build everywhere
 # so must explicitly ask to build it.
-Sc1Res.o:	SciTERes.rc SciTE.h SciTE.exe.manifest
+$(DIR_O)/Sc1Res.o:	SciTERes.rc SciTE.h SciTE.exe.manifest
 	$(WINDRES) $(RCINCLUDEDIRS) SciTERes.rc --define STATIC_BUILD $@
 
 # Make sure Credits gets rebuilt (so its about box gets a new
 # date stamp) when any of the other objects are updated.
-Credits.o: $(OTHER_OBJS)
+$(DIR_O)/Credits.o: $(OTHER_OBJS)
