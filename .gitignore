@@ -1,13 +1,15 @@
 # OS Stuff
 .DS_Store
+.eslintcache
 .directory
 Thumbs.db
+__pycache__/
 
 # MSVS Stuff
 *.vcxproj.user
 *.tlog
 *.vs/
-/.vs/
+.vs/
 /.idea/
 *.rsuser
 *.suo
@@ -16,17 +18,23 @@ Thumbs.db
 *.sln.docstates
 
 # Built Files
-*.a
-*.d
+*.lib
+*.dll
+*.exe
+*.exp
+*.obj
 *.o
 *.lo
-*.obj
-*.pdb
+*.so
+*.a
+*.d
 *.res
+*.pdb
 *.stamp
+*.ilk
 /Debug/
 /Release/
-/scintilla/bin/*.dll
-/scintilla/bin/*.exe
-/scite/bin/*.dll
-/scite/bin/*.exe
+/build.log
+/build.log.old
+# Copied from scite/src/ by the build; the tracked originals live there
+/scite/bin/*.properties
