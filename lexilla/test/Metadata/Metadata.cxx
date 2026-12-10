@@ -137,7 +137,13 @@ void ShowAllMetadata(std::ostringstream &os, const std::vector<std::string> &lex
 }
 
 int main(int argc, char *argv[]) {
-	const char szLexillaPath[] = "../../bin/" LEXILLA_LIB LEXILLA_EXTENSION;
+	// Where the library is looked for when no path is given on the command line.
+	// A build that puts it somewhere else than upstream's lexilla/bin defines this;
+	// empty means beside the program.
+#ifndef LEXILLA_TEST_DIRECTORY
+#define LEXILLA_TEST_DIRECTORY "../../bin/"
+#endif
+	const char szLexillaPath[] = LEXILLA_TEST_DIRECTORY LEXILLA_LIB LEXILLA_EXTENSION;
 	const char *libPath = szLexillaPath;
 	bool checking = false;
 	if (argc > 1) {

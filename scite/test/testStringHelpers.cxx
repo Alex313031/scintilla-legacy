@@ -5,6 +5,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <cstdio>
 
@@ -127,7 +128,12 @@ TEST_CASE("Number Functions") {
 		REQUIRE(StdStringFromSizeT(0) == "0");
 		REQUIRE(StdStringFromSizeT(1) == "1");
 		REQUIRE(StdStringFromSizeT(1400) == "1400");
+#if SIZE_MAX > 0xFFFFFFFF
+		// Too large for the 32 bit size_t of an x86 build
 		REQUIRE(StdStringFromSizeT(12'345'678'901'234LLU) == "12345678901234");
+#else
+		REQUIRE(StdStringFromSizeT(4'294'967'295U) == "4294967295");
+#endif
 
 		REQUIRE(StdStringFromDouble(0, 0) == "0");
 		REQUIRE(StdStringFromDouble(1, 0) == "1");
