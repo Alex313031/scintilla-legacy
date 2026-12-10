@@ -1,0 +1,219 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+import("../scintilla.gni")
+
+# Lexilla lexing library for Scintilla
+group("lexilla_all") {
+  public_deps = [
+    ":lexilla_shared",
+    ":lexilla_static",
+    "test:lexilla_tests",
+  ]
+}
+
+# For compiling Lexilla itself.
+config("lexilla_private_config") {
+  include_dirs = [
+    "include",
+    "lexlib",
+    "../scintilla/include",
+  ]
+}
+
+# For what uses Lexilla: Lexilla.h and SciLexer.h, and LexillaAccess.h for a
+# program that loads lexilla.dll through access/LexillaAccess.cxx.
+config("lexilla_public_config") {
+  include_dirs = [
+    "include",
+    "access",
+    "../scintilla/include",
+  ]
+}
+
+# The include directories alone, for a program that loads lexilla.dll itself
+# and so must not be linked with it.
+group("lexilla_public_headers") {
+  public_configs = [ ":lexilla_public_config" ]
+}
+
+# Everything in Lexilla, compiled once for both libraries below. gn-legacy
+# names an object file after the output name of its target, so two targets
+# that are both called "lexilla" could not each compile these files.
+source_set("lexilla_objs") {
+  visibility = [ ":*" ]
+  configs += [
+    scintilla_config,
+    ":lexilla_private_config",
+  ]
+  sources = [
+    "src/Lexilla.cxx",
+
+    # Required by lexers (LEXLIB_OBJS in src/makefile)
+    "lexlib/Accessor.cxx",
+    "lexlib/CharacterCategory.cxx",
+    "lexlib/CharacterSet.cxx",
+    "lexlib/DefaultLexer.cxx",
+    "lexlib/InList.cxx",
+    "lexlib/LexAccessor.cxx",
+    "lexlib/LexerBase.cxx",
+    "lexlib/LexerModule.cxx",
+    "lexlib/LexerSimple.cxx",
+    "lexlib/OptionSet.cxx",
+    "lexlib/PropSetSimple.cxx",
+    "lexlib/StyleContext.cxx",
+    "lexlib/WordList.cxx",
+
+    # Every lexer; src/makefile takes lexers/Lex*.cxx
+    "lexers/LexA68k.cxx",
+    "lexers/LexAPDL.cxx",
+    "lexers/LexASY.cxx",
+    "lexers/LexAU3.cxx",
+    "lexers/LexAVE.cxx",
+    "lexers/LexAVS.cxx",
+    "lexers/LexAbaqus.cxx",
+    "lexers/LexAda.cxx",
+    "lexers/LexAsciidoc.cxx",
+    "lexers/LexAsm.cxx",
+    "lexers/LexAsn1.cxx",
+    "lexers/LexBaan.cxx",
+    "lexers/LexBash.cxx",
+    "lexers/LexBasic.cxx",
+    "lexers/LexBatch.cxx",
+    "lexers/LexBibTeX.cxx",
+    "lexers/LexBullant.cxx",
+    "lexers/LexCIL.cxx",
+    "lexers/LexCLW.cxx",
+    "lexers/LexCOBOL.cxx",
+    "lexers/LexCPP.cxx",
+    "lexers/LexCSS.cxx",
+    "lexers/LexCaml.cxx",
+    "lexers/LexCmake.cxx",
+    "lexers/LexCoffeeScript.cxx",
+    "lexers/LexConf.cxx",
+    "lexers/LexCrontab.cxx",
+    "lexers/LexCsound.cxx",
+    "lexers/LexD.cxx",
+    "lexers/LexDMAP.cxx",
+    "lexers/LexDMIS.cxx",
+    "lexers/LexDart.cxx",
+    "lexers/LexDataflex.cxx",
+    "lexers/LexDiff.cxx",
+    "lexers/LexECL.cxx",
+    "lexers/LexEDIFACT.cxx",
+    "lexers/LexEScript.cxx",
+    "lexers/LexEiffel.cxx",
+    "lexers/LexErlang.cxx",
+    "lexers/LexErrorList.cxx",
+    "lexers/LexEscSeq.cxx",
+    "lexers/LexFSharp.cxx",
+    "lexers/LexFlagship.cxx",
+    "lexers/LexForth.cxx",
+    "lexers/LexFortran.cxx",
+    "lexers/LexGAP.cxx",
+    "lexers/LexGDScript.cxx",
+    "lexers/LexGui4Cli.cxx",
+    "lexers/LexHTML.cxx",
+    "lexers/LexHaskell.cxx",
+    "lexers/LexHex.cxx",
+    "lexers/LexHollywood.cxx",
+    "lexers/LexIndent.cxx",
+    "lexers/LexInno.cxx",
+    "lexers/LexJSON.cxx",
+    "lexers/LexJulia.cxx",
+    "lexers/LexKVIrc.cxx",
+    "lexers/LexKix.cxx",
+    "lexers/LexLaTeX.cxx",
+    "lexers/LexLisp.cxx",
+    "lexers/LexLout.cxx",
+    "lexers/LexLua.cxx",
+    "lexers/LexMMIXAL.cxx",
+    "lexers/LexMPT.cxx",
+    "lexers/LexMSSQL.cxx",
+    "lexers/LexMagik.cxx",
+    "lexers/LexMake.cxx",
+    "lexers/LexMarkdown.cxx",
+    "lexers/LexMatlab.cxx",
+    "lexers/LexMaxima.cxx",
+    "lexers/LexMetapost.cxx",
+    "lexers/LexModula.cxx",
+    "lexers/LexMySQL.cxx",
+    "lexers/LexNim.cxx",
+    "lexers/LexNimrod.cxx",
+    "lexers/LexNix.cxx",
+    "lexers/LexNsis.cxx",
+    "lexers/LexNull.cxx",
+    "lexers/LexOScript.cxx",
+    "lexers/LexOpal.cxx",
+    "lexers/LexPB.cxx",
+    "lexers/LexPLM.cxx",
+    "lexers/LexPO.cxx",
+    "lexers/LexPOV.cxx",
+    "lexers/LexPS.cxx",
+    "lexers/LexPascal.cxx",
+    "lexers/LexPerl.cxx",
+    "lexers/LexPowerPro.cxx",
+    "lexers/LexPowerShell.cxx",
+    "lexers/LexProgress.cxx",
+    "lexers/LexProps.cxx",
+    "lexers/LexPython.cxx",
+    "lexers/LexR.cxx",
+    "lexers/LexRaku.cxx",
+    "lexers/LexRebol.cxx",
+    "lexers/LexRegistry.cxx",
+    "lexers/LexRuby.cxx",
+    "lexers/LexRust.cxx",
+    "lexers/LexSAS.cxx",
+    "lexers/LexSINEX.cxx",
+    "lexers/LexSML.cxx",
+    "lexers/LexSQL.cxx",
+    "lexers/LexSTTXT.cxx",
+    "lexers/LexScriptol.cxx",
+    "lexers/LexSmalltalk.cxx",
+    "lexers/LexSorcus.cxx",
+    "lexers/LexSpecman.cxx",
+    "lexers/LexSpice.cxx",
+    "lexers/LexStata.cxx",
+    "lexers/LexTACL.cxx",
+    "lexers/LexTADS3.cxx",
+    "lexers/LexTAL.cxx",
+    "lexers/LexTCL.cxx",
+    "lexers/LexTCMD.cxx",
+    "lexers/LexTOML.cxx",
+    "lexers/LexTeX.cxx",
+    "lexers/LexTroff.cxx",
+    "lexers/LexTxt2tags.cxx",
+    "lexers/LexVB.cxx",
+    "lexers/LexVHDL.cxx",
+    "lexers/LexVerilog.cxx",
+    "lexers/LexVisualProlog.cxx",
+    "lexers/LexX12.cxx",
+    "lexers/LexYAML.cxx",
+    "lexers/LexZig.cxx",
+  ]
+}
+
+# liblexilla.a, which Sc1.exe is linked with.
+static_library("lexilla_static") {
+  public_configs = [ ":lexilla_public_config" ]
+  deps = [ ":lexilla_objs" ]
+  output_name = "lexilla"
+}
+
+# lexilla.dll, which SciTE.exe loads when it starts.
+shared_library("lexilla_shared") {
+  configs += [ scintilla_config ]
+  public_configs = [ ":lexilla_public_config" ]
+
+  # The version resource
+  sources = [ "src/LexillaVersion.rc" ]
+  deps = [ ":lexilla_objs" ]
+  output_name = "lexilla"
+  output_dir = scite_out_dir
+
+  # The exported functions are __stdcall, which on x86 gives them names like
+  # "CreateLexer@4". LexillaAccess.cxx asks for "CreateLexer", so the
+  # decoration has to go, as in src/makefile.
+  if (current_cpu == "x86") {
+    ldflags = [ "-Wl,--kill-at" ]
+  }
+}

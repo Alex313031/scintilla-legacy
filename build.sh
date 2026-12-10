@@ -2,6 +2,9 @@
 
 # Copyright (c) 2026 Alex313031.
 
+# NOTE: For obtaining a MinGW toolchain that can target legacy Windows,
+#       see https://github.com/Alex313031/mingw-build
+
 # Abort on errors, unset variables, and failed pipes so a broken build can
 # never silently fall through and exit 0.
 set -euo pipefail

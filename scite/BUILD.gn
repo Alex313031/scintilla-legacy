@@ -1,0 +1,416 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+import("../scintilla.gni")
+
+# SciTE Win32 Application
+group("scite_all") {
+  public_deps = [
+    ":scite_shared",
+    ":scite_static",
+    "test:scite_tests",
+  ]
+}
+
+# For compiling SciTE.
+config("scite_config") {
+  include_dirs = [
+    "../lexilla/include",
+    "../lexilla/access",
+    "../scintilla/include",
+    "src",
+
+    # The .rc files name the icons, bitmaps and the manifest without a path,
+    # and windres looks for them in these directories. src is in the list
+    # for Embedded.properties.
+    "win32",
+  ]
+  defines = []
+  if (scite_enable_lua) {
+    include_dirs += [ "lua/src" ]
+  } else {
+    defines += [ "NO_LUA" ]
+  }
+}
+
+# What SciTE is linked with (LIBS in win32/makefile). gn-legacy adds
+# kernel32, user32, shell32 and comctl32 to every GUI program itself.
+config("scite_libs") {
+  libs = [
+    "gdi32",
+    "imm32",
+    "ole32",
+    "uuid",
+    "oleaut32",
+    "comdlg32",
+    "advapi32",
+  ]
+}
+
+# Two warnings that GCC only gives when it links with link time optimization,
+# which gn-legacy turns on for an official build, and that are not real:
+#
+# -Wodr: the enumerator Scintilla::Message::FindText is called FindTextW in
+#  the files that have windows.h before ScintillaMessages.h, where FindText is
+#  a macro. The value is the same in both.
+# -Wstringop-overread: reported for making a string out of the empty wide
+#  literal in src/FilePath.cxx, for a copy of zero characters.
+config("scite_lto_config") {
+  if (use_lto && !use_llvm) {
+    ldflags = [
+      "-Wno-odr",
+      "-Wno-stringop-overread",
+    ]
+  }
+}
+
+if (scite_enable_lua) {
+  # The Lua interpreter, C code from lua.org.
+  source_set("scite_lua") {
+    visibility = [ ":*" ]
+    configs += [ ":scite_config" ]
+
+    # Has Lua open files through SciTE, so that names that are not in the
+    # ANSI code page work.
+    defines = [ "LUA_USER_H=\"scite_lua_win.h\"" ]
+    sources = [
+      # LUA_CORE_OBJS in win32/makefile
+      "lua/src/lapi.c",
+      "lua/src/lcode.c",
+      "lua/src/lctype.c",
+      "lua/src/ldebug.c",
+      "lua/src/ldo.c",
+      "lua/src/ldump.c",
+      "lua/src/lfunc.c",
+      "lua/src/lgc.c",
+      "lua/src/llex.c",
+      "lua/src/lmem.c",
+      "lua/src/lobject.c",
+      "lua/src/lopcodes.c",
+      "lua/src/lparser.c",
+      "lua/src/lstate.c",
+      "lua/src/lstring.c",
+      "lua/src/ltable.c",
+      "lua/src/ltm.c",
+      "lua/src/lundump.c",
+      "lua/src/lvm.c",
+      "lua/src/lzio.c",
+
+      # LUA_LIB_OBJS
+      "lua/src/lauxlib.c",
+      "lua/src/lbaselib.c",
+      "lua/src/lbitlib.c",
+      "lua/src/lcorolib.c",
+      "lua/src/ldblib.c",
+      "lua/src/linit.c",
+      "lua/src/liolib.c",
+      "lua/src/lmathlib.c",
+      "lua/src/loadlib.c",
+      "lua/src/loslib.c",
+      "lua/src/lstrlib.c",
+      "lua/src/ltablib.c",
+      "lua/src/lutf8lib.c",
+    ]
+  }
+}
+
+# Everything SciTE.exe and Sc1.exe have in common, which is all of SciTE but
+# SciTEWin.cxx and the resources (SHAREDOBJS, Credits and LuaExtension in
+# win32/makefile).
+source_set("scite_common") {
+  visibility = [ ":*" ]
+  configs += [
+    scintilla_config,
+    ":scite_config",
+  ]
+  sources = [
+    "../lexilla/access/LexillaAccess.cxx",
+    "../scintilla/call/ScintillaCall.cxx",
+    "src/Cookie.cxx",
+    "src/Credits.cxx",
+    "src/EditorConfig.cxx",
+    "src/ExportHTML.cxx",
+    "src/ExportPDF.cxx",
+    "src/ExportRTF.cxx",
+    "src/ExportTEX.cxx",
+    "src/ExportXML.cxx",
+    "src/FilePath.cxx",
+    "src/FileWorker.cxx",
+    "src/IFaceTable.cxx",
+    "src/JobQueue.cxx",
+    "src/MatchMarker.cxx",
+    "src/MultiplexExtension.cxx",
+    "src/PathMatch.cxx",
+    "src/PropSetFile.cxx",
+    "src/SciTEBase.cxx",
+    "src/SciTEBuffers.cxx",
+    "src/SciTEIO.cxx",
+    "src/SciTEProps.cxx",
+    "src/ScintillaWindow.cxx",
+    "src/StringHelpers.cxx",
+    "src/StringList.cxx",
+    "src/StyleDefinition.cxx",
+    "src/StyleWriter.cxx",
+    "src/Utf8_16.cxx",
+    "win32/DirectorExtension.cxx",
+    "win32/GUIWin.cxx",
+    "win32/SciTEWinBar.cxx",
+    "win32/SciTEWinDlg.cxx",
+    "win32/Strips.cxx",
+    "win32/UniqueInstance.cxx",
+    "win32/WinBasics.cxx",
+  ]
+  if (scite_enable_lua) {
+    sources += [ "src/LuaExtension.cxx" ]
+    deps = [ ":scite_lua" ]
+  }
+}
+
+# What the resources are made of, on top of what SciTERes.rc #includes: the
+# files it names in ICON, BITMAP and CURSOR statements. windres does not
+# report these as dependencies, so they are listed for a change to one of
+# them to rebuild the resources.
+scite_resource_inputs = [
+  "win32/SciTE.exe.manifest",
+  "win32/around.bmp",
+  "win32/around20.bmp",
+  "win32/around24.bmp",
+  "win32/around32.bmp",
+  "win32/backslash.bmp",
+  "win32/backslash20.bmp",
+  "win32/backslash24.bmp",
+  "win32/backslash32.bmp",
+  "win32/Busy.ico",
+  "win32/case.bmp",
+  "win32/case20.bmp",
+  "win32/case24.bmp",
+  "win32/case32.bmp",
+  "win32/closefile.bmp",
+  "win32/closefile24.bmp",
+  "win32/context.bmp",
+  "win32/context20.bmp",
+  "win32/context24.bmp",
+  "win32/context32.bmp",
+  "win32/DragDrop.cur",
+  "win32/filter.bmp",
+  "win32/filter20.bmp",
+  "win32/filter24.bmp",
+  "win32/filter32.bmp",
+  "win32/regex.bmp",
+  "win32/regex20.bmp",
+  "win32/regex24.bmp",
+  "win32/regex32.bmp",
+  "win32/SciBall.ico",
+  "win32/up.bmp",
+  "win32/up20.bmp",
+  "win32/up24.bmp",
+  "win32/up32.bmp",
+  "win32/word.bmp",
+  "win32/word20.bmp",
+  "win32/word24.bmp",
+  "win32/word32.bmp",
+]
+
+# Static, bundled, single executable version of SciTE, as Sc1.exe.
+executable("scite_static") {
+  configs += [
+    scintilla_config,
+    ":scite_config",
+    ":scite_libs",
+    ":scite_lto_config",
+  ]
+
+  # Makes SciTEWin.cxx register Scintilla and Lexilla from the libraries it
+  # is linked with, and makes SciTERes.rc include Embedded.properties.
+  defines = [ "STATIC_BUILD" ]
+  sources = [
+    "win32/SciTERes.rc",
+    "win32/SciTEWin.cxx",
+  ]
+
+  # Sc1.exe has its settings inside it: src/Embedded.properties, which is
+  # every .properties file in one. See scripts/RegenerateSource.py.
+  inputs = scite_resource_inputs + [ "src/Embedded.properties" ]
+  deps = [
+    ":scite_common",
+    "../lexilla:lexilla_static",
+    "../scintilla:scintilla_static",
+  ]
+  output_name = "Sc1"
+  output_dir = scite_out_dir
+}
+
+# Regular version of SciTE, with Scintilla.dll and lexilla.dll shipped beside
+# it.
+executable("scite_shared") {
+  configs += [
+    scintilla_config,
+    ":scite_config",
+    ":scite_libs",
+    ":scite_lto_config",
+  ]
+  sources = [
+    "win32/SciTERes.rc",
+    "win32/SciTEWin.cxx",
+  ]
+  inputs = scite_resource_inputs
+  deps = [ ":scite_common" ]
+
+  # SciTE.exe is not linked with the two DLLs, it loads them when it starts.
+  # So they are needed beside it, and not by the linker.
+  data_deps = [
+    ":scite_docs",
+    ":scite_licenses",
+    ":scite_properties",
+    "../lexilla:lexilla_shared",
+    "../scintilla:scintilla_shared",
+  ]
+  output_name = "SciTE"
+  output_dir = scite_out_dir
+}
+
+# The settings SciTE.exe reads from its own directory when it starts. All of
+# src/*.properties but SciTE.properties, which is for working on SciTE's own
+# source, and Embedded.properties, which is for Sc1.exe.
+copy("scite_properties") {
+  sources = [
+    "src/SciTEGlobal.properties",
+    "src/abaqus.properties",
+    "src/abbrev.properties",
+    "src/ada.properties",
+    "src/asciidoc.properties",
+    "src/asl.properties",
+    "src/asm.properties",
+    "src/asn1.properties",
+    "src/au3.properties",
+    "src/ave.properties",
+    "src/avs.properties",
+    "src/baan.properties",
+    "src/bash.properties",
+    "src/blitzbasic.properties",
+    "src/bullant.properties",
+    "src/caml.properties",
+    "src/cil.properties",
+    "src/cmake.properties",
+    "src/cobol.properties",
+    "src/coffeescript.properties",
+    "src/conf.properties",
+    "src/cpp.properties",
+    "src/csound.properties",
+    "src/css.properties",
+    "src/d.properties",
+    "src/dataflex.properties",
+    "src/ecl.properties",
+    "src/eiffel.properties",
+    "src/erlang.properties",
+    "src/escript.properties",
+    "src/escseq.properties",
+    "src/flagship.properties",
+    "src/forth.properties",
+    "src/fortran.properties",
+    "src/freebasic.properties",
+    "src/fsharp.properties",
+    "src/gap.properties",
+    "src/haskell.properties",
+    "src/hex.properties",
+    "src/hollywood.properties",
+    "src/html.properties",
+    "src/inno.properties",
+    "src/json.properties",
+    "src/kix.properties",
+    "src/latex.properties",
+    "src/lisp.properties",
+    "src/lot.properties",
+    "src/lout.properties",
+    "src/lua.properties",
+    "src/markdown.properties",
+    "src/matlab.properties",
+    "src/maxima.properties",
+    "src/metapost.properties",
+    "src/mmixal.properties",
+    "src/modula3.properties",
+    "src/nim.properties",
+    "src/nncrontab.properties",
+    "src/nsis.properties",
+    "src/opal.properties",
+    "src/oscript.properties",
+    "src/others.properties",
+    "src/pascal.properties",
+    "src/perl.properties",
+    "src/pov.properties",
+    "src/powerpro.properties",
+    "src/powershell.properties",
+    "src/ps.properties",
+    "src/purebasic.properties",
+    "src/python.properties",
+    "src/r.properties",
+    "src/raku.properties",
+    "src/rebol.properties",
+    "src/registry.properties",
+    "src/ruby.properties",
+    "src/rust.properties",
+    "src/sas.properties",
+    "src/scriptol.properties",
+    "src/smalltalk.properties",
+    "src/sorcins.properties",
+    "src/specman.properties",
+    "src/spice.properties",
+    "src/sql.properties",
+    "src/tacl.properties",
+    "src/tal.properties",
+    "src/tcl.properties",
+    "src/tex.properties",
+    "src/troff.properties",
+    "src/txt2tags.properties",
+    "src/vb.properties",
+    "src/verilog.properties",
+    "src/vhdl.properties",
+    "src/visualprolog.properties",
+    "src/yaml.properties",
+  ]
+  outputs = [ "$scite_out_dir/{{source_file_part}}" ]
+}
+
+# The documentation, which the Help menu opens from SciTE's own directory.
+copy("scite_docs") {
+  sources = [
+    "doc/CommandValues.html",
+    "doc/PaneAPI.html",
+    "doc/PrintHi.png",
+    "doc/SciBreak2.jpg",
+    "doc/SciTE.html",
+    "doc/SciTEDirector.html",
+    "doc/SciTEDoc.html",
+    "doc/SciTEDownload.html",
+    "doc/SciTEExtension.html",
+    "doc/SciTEExternalLexer.html",
+    "doc/SciTEExtras.html",
+    "doc/SciTEFAQ.html",
+    "doc/SciTEHistory.html",
+    "doc/SciTEIco.png",
+    "doc/SciTEImage.html",
+    "doc/SciTEIndicators.png",
+    "doc/SciTELexer.html",
+    "doc/SciTELogo.png",
+    "doc/SciTELogo2x.png",
+    "doc/SciTELua.html",
+    "doc/SciTERegEx.html",
+    "doc/SciTEWord.jpg",
+    "doc/ScriptLexer.html",
+    "doc/UserStrip.png",
+    "doc/demo.png",
+    "doc/scite.1",
+  ]
+  outputs = [ "$scite_out_dir/{{source_file_part}}" ]
+}
+
+# The licenses, named as in upstream's releases.
+copy("scite_licenses") {
+  sources = [ "License.txt" ]
+  outputs = [ "$scite_out_dir/{{source_file_part}}" ]
+  deps = [ ":scite_lua_license" ]
+}
+
+copy("scite_lua_license") {
+  sources = [ "lua/COPYRIGHT" ]
+  outputs = [ "$scite_out_dir/luaCOPYRIGHT" ]
+}

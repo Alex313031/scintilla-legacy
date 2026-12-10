@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+# Set build options for Scintilla build
+
+import("//build/config/args.gni")  # use_lto
+import("//build/config/win/win.gni")  # use_clang_cl
+import("//build/toolchain/toolchain.gni")  # use_llvm
+
+declare_args() {
+  # Whether SciTE is built with its Lua scripting extension. Turning it off
+  # is the same as building upstream's makefile with NO_LUA=1: SciTE.exe and
+  # Sc1.exe get smaller, and startup scripts and Lua commands stop working.
+  scite_enable_lua = true
+}
+
+# The config every target here is compiled with, see //BUILD.gn here.
+# Wherever this repository has been put: "//src/scintilla-legacy" in a
+# gn-legacy checkout.
+scintilla_config = get_label_info(":scintilla_config", "label_no_toolchain")
+
+# For the unit test programs, on top of scintilla_config.
+scintilla_test_config =
+    get_label_info(":scintilla_test_config", "label_no_toolchain")
+
+# Where SciTE and everything it needs beside it at run time is put: SciTE.exe,
+# Sc1.exe, Scintilla.dll, lexilla.dll, the .properties files and the
+# documentation the Help menu opens. It is a directory of its own, and not
+# the top of the build directory like most programs in gn-legacy, because
+# SciTE reads every .properties file that is next to it and there are about
+# ninety of them. The directory can be zipped up as it is.
+scite_out_dir = "$root_out_dir/scite"
+
+# The unit test programs go one level below, so they are not taken for part
+# of SciTE.
+scite_test_out_dir = "$scite_out_dir/tests"

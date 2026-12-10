@@ -1,0 +1,129 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+import("../../scintilla.gni")
+
+# Unit tests for Lexilla
+#
+# These are Windows programs, so a build on Linux only makes them; they run
+# on Windows, or on Linux under Wine. Upstream wrote them to be run from the
+# source tree:
+#
+#   lexilla_unitTest.exe  from anywhere.
+#   TestLexers.exe        from lexilla/test (or anywhere inside lexilla), where
+#                         it finds the files in examples.
+#   Metadata.exe          from anywhere; it loads the copy of lexilla.dll
+#                         that the build puts beside it.
+group("lexilla_tests") {
+  public_deps = [
+    ":lexilla_lexers_test",
+    ":lexilla_metadata_test",
+    ":lexilla_unit_test",
+  ]
+}
+
+# A copy of lexilla.dll beside the test programs, for the one that loads it:
+# Windows looks for a DLL in the directory of the program first.
+copy("lexilla_test_dll") {
+  sources = [ "$scite_out_dir/lexilla.dll" ]
+  outputs = [ "$scite_test_out_dir/{{source_file_part}}" ]
+  deps = [ "..:lexilla_shared" ]
+}
+
+# Prints the properties, word lists and styles of every lexer in lexilla.dll,
+# for comparing with Metadata/lexerMetadata.txt.
+executable("lexilla_metadata_test") {
+  # A console program with main(), not wWinMain().
+  configs -= [
+    "//build/config/win:windowed_subsystem",
+    "//build/config/win:unicode",
+  ]
+  configs += [
+    "//build/config/win:console_subsystem",
+    "//build/config/win:unicode_base",
+    scintilla_config,
+    scintilla_test_config,
+  ]
+
+  # Upstream looks for lexilla.dll in lexilla/bin of the source tree, two
+  # levels above where it expects to be started. Here it is beside the
+  # program, see lexilla_test_dll.
+  defines = [ "LEXILLA_TEST_DIRECTORY=\"\"" ]
+  sources = [
+    "../access/LexillaAccess.cxx",
+    "Metadata/Metadata.cxx",
+  ]
+  deps = [ "..:lexilla_public_headers" ]
+  data_deps = [ ":lexilla_test_dll" ]
+  output_name = "Metadata"
+  output_dir = scite_test_out_dir
+}
+
+# Tests of the classes in lexlib, which are compiled into the program.
+executable("lexilla_unit_test") {
+  # A console program. In a Unicode build Catch's entry point is wmain().
+  configs -= [ "//build/config/win:windowed_subsystem" ]
+  configs += [
+    "//build/config/win:console_subsystem",
+    scintilla_config,
+    scintilla_test_config,
+  ]
+  include_dirs = [
+    "../include",
+    "../lexlib",
+    "../../scintilla/include",
+  ]
+  sources = [
+    "unit/testCharacterSet.cxx",
+    "unit/testInList.cxx",
+    "unit/testLexerSimple.cxx",
+    "unit/testOptionSet.cxx",
+    "unit/testPropSetSimple.cxx",
+    "unit/testSparseState.cxx",
+    "unit/testWordList.cxx",
+    "unit/unitTest.cxx",
+
+    # What is tested (TESTEDOBJ in unit/makefile)
+    "../lexlib/Accessor.cxx",
+    "../lexlib/CharacterSet.cxx",
+    "../lexlib/InList.cxx",
+    "../lexlib/LexAccessor.cxx",
+    "../lexlib/LexerBase.cxx",
+    "../lexlib/LexerModule.cxx",
+    "../lexlib/LexerSimple.cxx",
+    "../lexlib/OptionSet.cxx",
+    "../lexlib/PropSetSimple.cxx",
+    "../lexlib/WordList.cxx",
+  ]
+  output_name = "lexilla_unitTest"
+  output_dir = scite_test_out_dir
+}
+
+# Runs every lexer over the files in examples and compares the styles and
+# folds with the ones recorded there.
+#
+# Linked with liblexilla.a (upstream's LEXILLA_STATIC=1) and not made to load
+# lexilla.dll, which it would only look for in lexilla/bin of the source tree,
+# where this build puts nothing.
+executable("lexilla_lexers_test") {
+  # A console program with main(), not wWinMain().
+  configs -= [
+    "//build/config/win:windowed_subsystem",
+    "//build/config/win:unicode",
+  ]
+  configs += [
+    "//build/config/win:console_subsystem",
+    "//build/config/win:unicode_base",
+    scintilla_config,
+    scintilla_test_config,
+  ]
+  defines = [ "LEXILLA_STATIC" ]
+  sources = [
+    "../access/LexillaAccess.cxx",
+    "TestDocument.cxx",
+    "TestDocument.h",
+    "TestLexers.cxx",
+  ]
+  deps = [ "..:lexilla_static" ]
+  output_name = "TestLexers"
+  output_dir = scite_test_out_dir
+}

@@ -1,0 +1,57 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+# Port of Scintilla to GN/Ninja and legacy Windows via gn-legacy
+# See https://github.com/Alex313031/gn-legacy
+
+import("./scintilla.gni")
+
+assert(is_win || target_os == "win", "scintilla-legacy only has a GN build for Windows targets")
+
+# Build all of Scintilla, Lexilla, and SciTE.
+group("scintilla_all") {
+  public_deps = [
+    "lexilla:lexilla_all",
+    "scintilla:scintilla_lib_all",
+    "scite:scite_all",
+  ]
+}
+
+# What every target here is compiled with, on top of gn-legacy's own flags.
+#
+# The oldest Windows the code may assume comes from gn-legacy's "winver"
+# argument, which puts WINVER and _WIN32_WINNT on the command line; the
+# sources keep those when WIN_TARGET is not defined, and the makefiles'
+# WIN_TARGET is not needed here. So: winver = "2000" in args.gn for the same
+# build as "build.sh x86", and winver = "NT4" for "build.sh x86 --nt4".
+# Functions newer than that are looked up when the program runs.
+config("scintilla_config") {
+  # Upstream needs C++20 whatever cpp_std says in args.gn. A config's flags
+  # come after the ones of the configs before it, and of two -std= the last
+  # one wins, so this has to be added after gn-legacy's own.
+  if (use_clang_cl) {
+    cflags_cc = [ "/clang:-std=c++20" ]
+  } else {
+    cflags_cc = [ "-std=c++20" ]
+  }
+
+  # As in upstream's makefiles.
+  defines = [ "_CRT_SECURE_NO_DEPRECATE" ]
+}
+
+# The unit tests are console programs with a plain main(), from Catch.
+config("scintilla_test_config") {
+  # catch.hpp is third party code and not held to -Werror, which gn-legacy
+  # turns on in a build with dcheck_enabled.
+  #
+  # The tests define _CRT_SECURE_NO_WARNINGS themselves, which gn-legacy has
+  # already put on the command line; taking it off again stops a warning
+  # about the redefinition in every one of them.
+  if (use_clang_cl) {
+    cflags = [ "/U_CRT_SECURE_NO_WARNINGS" ]
+  } else {
+    cflags = [
+      "-Wno-error",
+      "-U_CRT_SECURE_NO_WARNINGS",
+    ]
+  }
+}

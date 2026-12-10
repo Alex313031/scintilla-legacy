@@ -1,0 +1,140 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+import("../scintilla.gni")
+
+# Scintilla main source code
+group("scintilla_lib_all") {
+  public_deps = [
+    ":scintilla_shared",
+    ":scintilla_static",
+    "test:scintilla_tests",
+  ]
+}
+
+# For compiling Scintilla itself.
+config("scintilla_private_config") {
+  include_dirs = [
+    "include",
+    "src",
+  ]
+}
+
+# For what uses Scintilla: Scintilla.h, ScintillaTypes.h, ILexer.h, ...
+config("scintilla_public_config") {
+  include_dirs = [ "include" ]
+}
+
+# Two warnings GCC 16 gives for x64 at -O3, both when it compiles and again
+# when it links with link time optimization, and that are not real. They are
+# about std::vector::shrink_to_fit() in src/SplitVector.h, which GCC takes to
+# be writing to address zero, some five hundred times a build. Off altogether,
+# not just "not an error".
+config("scintilla_warnings") {
+  if (!use_llvm) {
+    cflags = [
+      "-Wno-stringop-overflow",
+      "-Wno-alloc-size-larger-than",
+    ]
+    ldflags = cflags
+  }
+}
+
+# The editing component, compiled once for both libraries below. gn-legacy
+# names an object file after the output name of its target, so two targets
+# that are both called "Scintilla" could not each compile these files.
+source_set("scintilla_objs") {
+  visibility = [ ":*" ]
+  configs += [
+    scintilla_config,
+    ":scintilla_private_config",
+    ":scintilla_warnings",
+  ]
+  sources = [
+    # The platform independent part (SRC_OBJS and ScintillaBase in
+    # win32/makefile)
+    "src/AutoComplete.cxx",
+    "src/CallTip.cxx",
+    "src/CaseConvert.cxx",
+    "src/CaseFolder.cxx",
+    "src/CellBuffer.cxx",
+    "src/ChangeHistory.cxx",
+    "src/CharClassify.cxx",
+    "src/CharacterCategoryMap.cxx",
+    "src/CharacterType.cxx",
+    "src/ContractionState.cxx",
+    "src/DBCS.cxx",
+    "src/Decoration.cxx",
+    "src/Document.cxx",
+    "src/EditModel.cxx",
+    "src/EditView.cxx",
+    "src/Editor.cxx",
+    "src/Geometry.cxx",
+    "src/Indicator.cxx",
+    "src/KeyMap.cxx",
+    "src/LineMarker.cxx",
+    "src/MarginView.cxx",
+    "src/PerLine.cxx",
+    "src/PositionCache.cxx",
+    "src/RESearch.cxx",
+    "src/RunStyles.cxx",
+    "src/ScintillaBase.cxx",
+    "src/Selection.cxx",
+    "src/Style.cxx",
+    "src/UndoHistory.cxx",
+    "src/UniConversion.cxx",
+    "src/UniqueString.cxx",
+    "src/ViewStyle.cxx",
+    "src/XPM.cxx",
+
+    # The Win32 platform layer
+    "win32/HanjaDic.cxx",
+    "win32/ListBox.cxx",
+    "win32/PlatWin.cxx",
+    "win32/ScintillaWin.cxx",
+    "win32/SurfaceD2D.cxx",
+    "win32/SurfaceGDI.cxx",
+  ]
+}
+
+# What a program with Scintilla in it has to be linked with (LIBS in
+# win32/makefile).
+config("scintilla_libs") {
+  libs = [
+    "gdi32",
+    "user32",
+    "imm32",
+    "ole32",
+    "uuid",
+    "oleaut32",
+    "advapi32",
+  ]
+}
+
+# libScintilla.a, which Sc1.exe is linked with.
+static_library("scintilla_static") {
+  public_configs = [ ":scintilla_public_config" ]
+  all_dependent_configs = [
+    ":scintilla_libs",
+    ":scintilla_warnings",
+  ]
+  deps = [ ":scintilla_objs" ]
+  output_name = "Scintilla"
+}
+
+# Scintilla.dll, which SciTE.exe loads when it starts.
+shared_library("scintilla_shared") {
+  configs += [
+    scintilla_config,
+    ":scintilla_private_config",
+    ":scintilla_libs",
+    ":scintilla_warnings",
+  ]
+  public_configs = [ ":scintilla_public_config" ]
+  sources = [
+    "win32/ScintRes.rc",
+    "win32/ScintillaDLL.cxx",
+  ]
+  deps = [ ":scintilla_objs" ]
+  output_name = "Scintilla"
+  output_dir = scite_out_dir
+}

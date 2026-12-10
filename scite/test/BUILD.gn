@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+import("../../scintilla.gni")
+
+# Unit tests for SciTE
+#
+# This is a Windows program, so a build on Linux only makes it; to run it copy
+# it to Windows.
+group("scite_tests") {
+  public_deps = [ ":scite_unit_test" ]
+}
+
+# Tests of a few classes of SciTE, which are compiled into the program.
+executable("scite_unit_test") {
+  # A console program. In a Unicode build Catch's entry point is wmain().
+  configs -= [ "//build/config/win:windowed_subsystem" ]
+  configs += [
+    "//build/config/win:console_subsystem",
+    scintilla_config,
+    scintilla_test_config,
+  ]
+  include_dirs = [ "../src" ]
+  sources = [
+    "testStringHelpers.cxx",
+    "testUtf8_16.cxx",
+    "unitTest.cxx",
+
+    # What is tested (TESTEDOBJ in makefile)
+    "../src/Cookie.cxx",
+    "../src/StringHelpers.cxx",
+    "../src/Utf8_16.cxx",
+  ]
+  output_name = "scite_unitTest"
+  output_dir = scite_test_out_dir
+}

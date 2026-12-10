@@ -1,0 +1,73 @@
+# Copyright (c) 2026 Alex313031. All rights reserved.
+
+import("../../scintilla.gni")
+
+# Unit tests for Scintilla
+#
+# This is a Windows program, so a build on Linux only makes it; to run it copy
+# it to Windows.
+#
+# The Python tests beside this file (simpleTests.py, win32Tests.py, ...) are
+# not part of the build. They drive a Scintilla.dll in a window and have to be
+# run on Windows with Python, which a cross build cannot do.
+group("scintilla_tests") {
+  public_deps = [ ":scintilla_unit_tests" ]
+}
+
+# Tests of the platform independent classes, which are compiled into the
+# program.
+executable("scintilla_unit_tests") {
+  # A console program. In a Unicode build Catch's entry point is wmain().
+  configs -= [ "//build/config/win:windowed_subsystem" ]
+  configs += [
+    "//build/config/win:console_subsystem",
+    scintilla_config,
+    scintilla_test_config,
+  ]
+  configs += [ "..:scintilla_warnings" ]
+  include_dirs = [
+    "../include",
+    "../src",
+  ]
+  sources = [
+    "unit/testCellBuffer.cxx",
+    "unit/testCharClassify.cxx",
+    "unit/testCharacterCategoryMap.cxx",
+    "unit/testCharacterType.cxx",
+    "unit/testContractionState.cxx",
+    "unit/testDecoration.cxx",
+    "unit/testDocument.cxx",
+    "unit/testGeometry.cxx",
+    "unit/testPartitioning.cxx",
+    "unit/testPerLine.cxx",
+    "unit/testRESearch.cxx",
+    "unit/testRunStyles.cxx",
+    "unit/testSelection.cxx",
+    "unit/testSparseVector.cxx",
+    "unit/testSplitVector.cxx",
+    "unit/testUniConversion.cxx",
+    "unit/unitTest.cxx",
+
+    # What is tested (TESTEDOBJ in unit/makefile)
+    "../src/CaseConvert.cxx",
+    "../src/CaseFolder.cxx",
+    "../src/CellBuffer.cxx",
+    "../src/ChangeHistory.cxx",
+    "../src/CharClassify.cxx",
+    "../src/CharacterCategoryMap.cxx",
+    "../src/CharacterType.cxx",
+    "../src/ContractionState.cxx",
+    "../src/Decoration.cxx",
+    "../src/Document.cxx",
+    "../src/Geometry.cxx",
+    "../src/PerLine.cxx",
+    "../src/RESearch.cxx",
+    "../src/RunStyles.cxx",
+    "../src/Selection.cxx",
+    "../src/UndoHistory.cxx",
+    "../src/UniConversion.cxx",
+    "../src/UniqueString.cxx",
+  ]
+  output_name = "scintilla_unitTest"
+  output_dir = scite_test_out_dir
+}
